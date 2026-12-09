@@ -112,6 +112,13 @@ table.t td.nm{white-space:nowrap;font-weight:600}
 .legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:4px}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#17201b;color:#fff;padding:10px 18px;border-radius:10px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;max-width:90vw}
 .toast.on{opacity:1}
+.sheet{position:fixed;inset:0;background:rgba(10,20,15,.55);display:flex;align-items:flex-end;justify-content:center;z-index:50;padding:12px}
+.sheet[hidden]{display:none}
+.sheet>div{background:var(--panel);color:var(--ink);border-radius:16px;padding:18px;width:min(460px,100%);max-height:92vh;overflow:auto;display:grid;gap:10px}
+.sheet h3{margin:0;font-size:18px}.sheet .fn{font-size:13px;color:var(--mute);word-break:break-all}
+.sheet img{width:100%;max-height:38vh;object-fit:contain;border:1px solid var(--line);border-radius:8px;background:#fff}
+.sheet a.btn{display:flex;align-items:center;justify-content:center;text-decoration:none}
+.sheet .note{font-size:14px;color:var(--mute);margin:0}
 .rec{display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:10px 0}
 .rec .w{flex:1 1 260px}
 .stat{display:flex;align-items:center;gap:8px;font-size:14px;margin:4px 0}
@@ -232,6 +239,7 @@ table.t td.nm{white-space:nowrap;font-weight:600}
 </section>
 </main>
 <div id="exportHost"></div>
+<div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="shT"><div><h3 id="shT">ไฟล์พร้อมแล้ว</h3><div class="fn" id="shName"></div><button class="btn pri" id="shShare" type="button">แชร์ / บันทึกลงเครื่อง</button><a class="btn acc" id="shDl">ดาวน์โหลดไฟล์</a><a class="btn ghost" id="shOpen" target="_blank" rel="noopener">เปิดไฟล์ในแท็บใหม่</a><p class="note" id="shInApp" hidden>ถ้าดาวน์โหลดไม่ได้ (เปิดจาก LINE หรือ Facebook) ให้กดเมนู ⋮ แล้วเลือก “เปิดในเบราว์เซอร์” (Chrome หรือ Safari) แล้วลองใหม่</p><button class="btn ghost" id="shClose" type="button">ปิด</button><img id="shImg" alt="ตัวอย่างไฟล์" hidden><p class="note" id="shImgNote" hidden>หรือกดค้างที่รูปแล้วเลือก “บันทึกรูปภาพ”</p></div></div>
 <div class="toast" id="toast" role="status"></div>
 
 <script id="seed" type="application/json">__DATA__</script>
@@ -360,19 +368,40 @@ function renderPaper(){
 }
 function shrinkFits(root){root.querySelectorAll('.f.fit').forEach(f=>{let z=15;f.style.fontSize='';while(f.scrollWidth>f.clientWidth+1&&z>11){z-=.5;f.style.fontSize=z+'px'}})}
 function fitPaper(){const box=$('#pvBox');const w=box.clientWidth-28;const s=Math.min(1,w/794);$('#pvScale').style.transform=`scale(${s})`;$('#pvScale').style.height=(1123*s)+'px';$('#pvScale').style.width=(794*s)+'px'}
+document.addEventListener('click',e=>{if(e.target.id==='shClose'||e.target.id==='sheet')closeSheet()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet()});
 const ro=new ResizeObserver(fitPaper);ro.observe($('#pvBox'));
 
 /* ---------- exports ---------- */
 let DL=null;
+const UA=navigator.userAgent||'';
+const IS_MOBILE=/Android|iPhone|iPad|iPod|Mobile/i.test(UA)||(navigator.maxTouchPoints>1&&/Macintosh/.test(UA))||matchMedia('(pointer:coarse)').matches;
+const IN_APP=/Line\/|FBAN|FBAV|Instagram|Messenger|; wv\)/i.test(UA);
+const MIME={png:'image/png',jpg:'image/jpeg',pdf:'application/pdf',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'};
+let shURL=null;
+function closeSheet(){$('#sheet').hidden=true;if(shURL){const u=shURL;shURL=null;setTimeout(()=>URL.revokeObjectURL(u),1000)}}
+function showSheet(name,blob){
+ if(shURL)URL.revokeObjectURL(shURL);
+ const ext=name.split('.').pop();const file=new File([blob],name,{type:MIME[ext]||blob.type});
+ shURL=URL.createObjectURL(file);
+ $('#shName').textContent=name;
+ const img=ext==='png'||ext==='jpg';$('#shImg').hidden=!img;$('#shImgNote').hidden=!img;if(img)$('#shImg').src=shURL;
+ const canShare=!!(navigator.canShare&&navigator.canShare({files:[file]}));
+ $('#shShare').hidden=!canShare;$('#shShare').onclick=async()=>{try{await navigator.share({files:[file],title:name})}catch(e){if(e&&e.name!=='AbortError')toast('แชร์ไม่สำเร็จ ลองกด “ดาวน์โหลดไฟล์”')}};
+ const dl=$('#shDl');dl.href=shURL;dl.download=name;
+ $('#shOpen').href=shURL;$('#shOpen').hidden=ext==='docx';
+ $('#shInApp').hidden=!IN_APP;
+ $('#sheet').hidden=false;(canShare?$('#shShare'):dl).focus();
+}
 async function saveFile(name,blob){
  if(DL){try{await DL.save({filename:name,data:blob});toast('บันทึกไฟล์ '+name+' แล้ว');return}catch(e){if(e&&e.code==='declined'){toast('ยกเลิกการบันทึกไฟล์');return}if(e&&e.code==='rate_limited'){toast('กรุณารอสักครู่แล้วลองอีกครั้ง');return}}}
- try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('กำลังดาวน์โหลด '+name)}catch(e){toast('หน้านี้ไม่อนุญาตให้ดาวน์โหลดไฟล์')}
+ if(IS_MOBILE||IN_APP){showSheet(name,blob);return}
+ try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);toast('กำลังดาวน์โหลด '+name)}catch(e){showSheet(name,blob)}
 }
 function fname(ext){const t=T(D.t);return 'บันทึกสอนแทน_'+t.name.replace(/\s+/g,'')+'_'+D.date+'.'+ext}
 async function snap(){
  if(!window.html2canvas)throw new Error('lib');await document.fonts.ready;
  const host=$('#exportHost');host.innerHTML='';const c=$('#paper').cloneNode(true);c.removeAttribute('id');c.style.boxShadow='none';host.appendChild(c);
- const cv=await html2canvas(c,{scale:2.5,backgroundColor:'#ffffff',useCORS:true,logging:false});host.innerHTML='';return cv
+ const cv=await html2canvas(c,{scale:IS_MOBILE?2:2.5,backgroundColor:'#ffffff',useCORS:true,logging:false});host.innerHTML='';return cv
 }
 const cvBlob=(cv,type,q)=>new Promise(r=>cv.toBlob(r,type,q));
 async function exportAs(kind){
