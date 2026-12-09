@@ -90,7 +90,7 @@ input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-vis
 .paper th,.paper td{border:1px solid #000;padding:0 6px;height:24px;line-height:1.35;white-space:nowrap;overflow:hidden}
 .paper th{font-weight:700}
 .paper td.c{text-align:center}
-.sig{margin-left:300px}
+.sig{margin-left:250px}
 .sig .ln{margin-top:4px}
 .box{border:1px solid #000;padding:4px 12px 6px;margin-top:6px}
 .box+.box{margin-top:-1px}
@@ -118,7 +118,7 @@ table.t td.nm{white-space:nowrap;font-weight:600}
 .stat .nm{width:220px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stat .b{height:14px;background:var(--orange);border-radius:4px}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
-@media(max-width:600px){.sig{margin-left:300px}.stat .nm{width:140px}}
+@media(max-width:600px){.sig{margin-left:250px}.stat .nm{width:140px}}
 </style>
 </head>
 <body>
@@ -143,7 +143,7 @@ table.t td.nm{white-space:nowrap;font-weight:600}
     <h2><span class="step">1</span>ครูผู้ขอสอนแทน และวันที่</h2>
     <div class="row2">
      <div><label for="fT">ชื่อครู</label><select id="fT"></select></div>
-     <div><label for="fPos">ตำแหน่ง</label><input type="text" id="fPos" placeholder="เช่น ครู, ครูผู้ช่วย, ครูอัตราจ้าง"></div>
+     <div><label for="fPos">ตำแหน่ง</label><input type="text" id="fPos" placeholder="ครูโรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)"></div>
      <div><label for="fDate">วันที่ต้องการให้สอนแทน</label><input type="date" id="fDate"></div>
      <div><label for="fMemo">วันที่ของบันทึกข้อความ</label><input type="date" id="fMemo"></div>
     </div>
@@ -242,6 +242,7 @@ const TRACKS={A:['08.30-09.20','09.20-10.10','10.10-11.00','12.30-13.20','13.20-
 const WD=['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'];
 const MO=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
 const TYPES={sick:'ลาป่วย',personal:'ลากิจ',out:'ออกนอกบริเวณโรงเรียน',gov:'ไปราชการ'};
+const DEF_POS='ครูโรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)';
 const SEED=JSON.parse(document.getElementById('seed').textContent);
 const DEF_SET={school:'โรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',dir:'ผู้อำนวยการโรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',head:'นายธีรพล  เพียรเพ็ง',headPos:'ครูโรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',boss:'นางสาวธิดา  เมฆวะทัต',bossPos:'ผู้อำนวยการโรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',thai:true,logo:'',pos:{}};
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -297,7 +298,7 @@ function candidates(slot){
 function fillSelects(){const o=TS.map(t=>`<option value="${t.i}">${esc(t.name)}</option>`).join('');$('#fT').innerHTML=o;$('#ttT').innerHTML=o}
 function renderMake(){
  const t=T(D.t)||TS[0];D.t=t.i;
- $('#fT').value=t.i;$('#fPos').value=SET.pos[t.i]||'ครู';$('#fDate').value=D.date;$('#fMemo').value=D.memo;$('#fReason').value=D.reason;$('#fOrder').value=D.order;$('#fTopic').value=D.topic;$('#fDoc').value=D.doc;$('#fComment').value=D.comment;
+ $('#fT').value=t.i;$('#fPos').value=SET.pos[t.i]||DEF_POS;$('#fDate').value=D.date;$('#fMemo').value=D.memo;$('#fReason').value=D.reason;$('#fOrder').value=D.order;$('#fTopic').value=D.topic;$('#fDoc').value=D.doc;$('#fComment').value=D.comment;
  $$('#fType button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===D.type));
  $('#reasonBox').style.display=D.type==='gov'?'none':'';$('#govBox').style.display=D.type==='gov'?'':'none';
  const day=dayIdx(D.date);const box=$('#periods');
@@ -325,7 +326,7 @@ const th=s=>SET.thai?String(s).replace(/\d/g,d=>'๐๑๒๓๔๕๖๗๘๙'
 function memoData(){
  const t=T(D.t),day=dayIdx(D.date),d=parseD(D.date),m=parseD(D.memo);const tm=times(t);const rows=[];
  for(let k=0;k<8;k++){const r=D.rows[k];const c=day>=0&&day<5?cell(t.days[day]?.[k]):null;if(r&&r.on&&c&&!c.act)rows.push({n:k+1,subj:c.subj,cls:c.cls,sub:r.sub>=0?(T(r.sub)?.name||''):''});else rows.push({n:k+1,subj:'',cls:'',sub:''})}
- return{t,pos:SET.pos[t.i]||'ครู',rows,
+ return{t,pos:SET.pos[t.i]||DEF_POS,rows,
   memoDate:m?th(m.getDate()+' '+MO[m.getMonth()]+' '+(m.getFullYear()+543)):'',
   dayName:d?WD[d.getDay()]:'',dd:d?th(d.getDate()):'',mm:d?MO[d.getMonth()]:'',yy:d?th(d.getFullYear()+543):'',
   docNo:D.doc?th(D.doc):'',beYear:th((m||d||new Date()).getFullYear()+543),tracks:tm}
@@ -339,7 +340,7 @@ function renderPaper(){
  <div class="ln"><span class="lb">เรื่อง</span><span>มอบหมายการสอนแทนครู ไปราชการ / ลากิจ / ลาป่วย / ออกนอกบริเวณโรงเรียน</span></div>
  <div class="rule"></div>
  <div class="ln"><span class="lb">เรียน</span><span>${esc(SET.dir)}</span></div>
- <div class="ln ind"><span>ด้วยข้าพเจ้า</span><span class="f">${esc(M.t.name)}</span><span>ตำแหน่ง</span><span class="f" style="flex:0 0 190px">${esc(M.pos)}</span></div>
+ <div class="ln ind"><span>ด้วยข้าพเจ้า</span><span class="f" style="flex:0 1 200px">${esc(M.t.name)}</span><span>ตำแหน่ง</span><span class="f fit">${esc(M.pos)}</span></div>
  <div class="ln">${cb('sick')}<span>ลาป่วย</span>&nbsp;${cb('personal')}<span>ลากิจ</span>&nbsp;${cb('out')}<span>ออกนอกบริเวณโรงเรียน เนื่องจาก</span><span class="f l">${D.type!=='gov'?esc(D.reason):''}</span></div>
  <div class="ln">${cb('gov')}<span>ไปราชการ ตามคำสั่ง${esc(SET.school)} เลขที่</span><span class="f">${D.type==='gov'?esc(th(D.order)):''}</span></div>
  <div class="ln"><span>เรื่อง</span><span class="f l">${D.type==='gov'?esc(D.topic):''}</span></div>
@@ -349,12 +350,13 @@ function renderPaper(){
  ${M.rows.map(r=>`<tr><td class="c">${th(r.n)}</td><td>${esc(r.subj)}</td><td class="c">${esc(th(r.cls))}</td><td>${esc(r.sub)}</td><td></td></tr>`).join('')}</tbody></table>
  <div style="text-indent:72px">ซึ่งข้าพเจ้าได้ตรวจสอบแล้วว่าผู้ที่รับสอนแทนไม่มีงานสอนใดๆ และได้ประสานการจัดกิจกรรมการเรียนรู้ การมอบหมายภาระงาน (ใบงาน ใบกิจกรรม ฯลฯ) กับนักเรียน ต่อครูที่รับสอนแทนแล้ว</div>
  <div class="ind">จึงเรียนมาเพื่อโปรดพิจารณา</div>
- <div class="sig"><div class="ln"><span>ลงชื่อ</span><span class="f"></span></div><div class="center">( ${esc(M.t.name)} )</div><div class="ln"><span>ตำแหน่ง</span><span class="f">${esc(M.pos)}</span></div></div>
+ <div class="sig"><div class="ln"><span>ลงชื่อ</span><span class="f"></span></div><div class="center">( ${esc(M.t.name)} )</div><div class="ln"><span>ตำแหน่ง</span><span class="f fit">${esc(M.pos)}</span></div></div>
  <div class="box"><div>ความคิดเห็น</div><div class="ln"><span class="f l" style="padding-left:70px">${esc(D.comment)}</span></div><div class="ln"><span class="f"></span></div>
   <div class="center" style="margin-top:6px">ลงชื่อ ......................................................... หัวหน้ากลุ่มบริหารงานวิชาการ</div><div class="center">( ${esc(SET.head)} )</div><div class="center">ตำแหน่ง ${esc(SET.headPos)}</div></div>
  <div class="box"><div>เสนอพิจารณา &nbsp;<span class="cb"></span>อนุญาต &nbsp;<span class="cb"></span>ไม่อนุญาต</div><div class="center" style="margin-top:10px">ลงชื่อ .........................................................</div><div class="center">( ${esc(SET.boss)} )</div><div class="center">ตำแหน่ง ${esc(SET.bossPos)}</div></div>`;
- fitPaper();
+ shrinkFits($('#paper'));fitPaper();
 }
+function shrinkFits(root){root.querySelectorAll('.f.fit').forEach(f=>{let z=15;f.style.fontSize='';while(f.scrollWidth>f.clientWidth+1&&z>11){z-=.5;f.style.fontSize=z+'px'}})}
 function fitPaper(){const box=$('#pvBox');const w=box.clientWidth-28;const s=Math.min(1,w/794);$('#pvScale').style.transform=`scale(${s})`;$('#pvScale').style.height=(1123*s)+'px';$('#pvScale').style.width=(794*s)+'px'}
 const ro=new ResizeObserver(fitPaper);ro.observe($('#pvBox'));
 
@@ -414,7 +416,7 @@ async function buildDocx(){
   p(r('ที่ ',{b:1,sz:32})+r(' '+(M.docNo||'          ')+' ',{u:1})+r('/'+M.beYear)+tab+r('วันที่ ',{b:1,sz:32})+r(' '+M.memoDate+' ',{u:1})+tab,{tabs:[[4300,'left'],[W,'right','dot']],line:400}),
   p(r('เรื่อง ',{b:1,sz:32})+r(' มอบหมายการสอนแทนครู ไปราชการ / ลากิจ / ลาป่วย / ออกนอกบริเวณโรงเรียน',{sz:26}),{bd:1,line:400}),
   p(r('เรียน ',{b:1,sz:32})+r(' '+SET.dir),{before:120,line:400}),
-  p(r('ด้วยข้าพเจ้า ')+r(' '+M.t.name+' ',{u:1})+tab+r(' ตำแหน่ง ')+r(' '+M.pos+' ',{u:1})+tab,{tabs:[[5800,'left','dot'],[W,'right','dot']],ind:[0,1440]}),
+  p(r('ด้วยข้าพเจ้า ')+r(' '+M.t.name+' ',{u:1})+r(' ตำแหน่ง ')+r(' '+M.pos+' ',{u:1,sz:M.pos.length>30?22:SZ})+tab,{tabs:[[W,'right','dot']],ind:[0,1440]}),
   p(ck('sick')+r(' ลาป่วย ')+ck('personal')+r(' ลากิจ ')+ck('out')+r(' ออกนอกบริเวณโรงเรียน เนื่องจาก ')+r(D.type!=='gov'&&D.reason?' '+D.reason+' ':'',{u:1})+tab,{tabs:dt}),
   p(ck('gov')+r(' ไปราชการ ตามคำสั่ง'+SET.school+' เลขที่ ')+r(D.type==='gov'&&D.order?' '+th(D.order)+' ':'',{u:1})+tab,{tabs:dt}),
   p(r('เรื่อง ')+r(D.type==='gov'&&D.topic?' '+D.topic+' ':'',{u:1})+tab,{tabs:dt}),
@@ -425,7 +427,7 @@ async function buildDocx(){
   p(r('จึงเรียนมาเพื่อโปรดพิจารณา'),{ind:[0,1440]}),
   p(r('ลงชื่อ ')+tab,{tabs:[[W,'right','dot']],ind:[4200],before:80}),
   p(r('( '+M.t.name+' )'),{ind:[4200],jc:'center'}),
-  p(r('ตำแหน่ง ')+r(' '+M.pos+' ',{u:1})+tab,{tabs:[[W,'right','dot']],ind:[4200]}),
+  p(r('ตำแหน่ง ')+r(' '+M.pos+' ',{u:1,sz:M.pos.length>30?26:SZ})+tab,{tabs:[[W,'right','dot']],ind:[M.pos.length>30?2800:4200]}),
   box
  ].join('');
  const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="720" w:right="1134" w:bottom="500" w:left="1418" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`;
