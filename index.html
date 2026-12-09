@@ -351,9 +351,9 @@ function renderPaper(){
  <div class="rule"></div>
  <div class="ln"><span class="lb">เรียน</span><span>${esc(SET.dir)}</span></div>
  <div class="ln ind"><span>ด้วยข้าพเจ้า</span><span class="f" style="flex:0 1 200px">${esc(M.t.name)}</span><span>ตำแหน่ง</span><span class="f fit">${esc(M.pos)}</span></div>
- <div class="ln">${cb('sick')}<span>ลาป่วย</span>&nbsp;${cb('personal')}<span>ลากิจ</span>&nbsp;${cb('out')}<span>ออกนอกบริเวณโรงเรียน เนื่องจาก</span><span class="f l">${D.type!=='gov'?esc(D.reason):''}</span></div>
+ <div class="wrapf" data-wrap="${esc(D.type!=='gov'?D.reason:'')}"><div class="ln">${cb('sick')}<span>ลาป่วย</span>&nbsp;${cb('personal')}<span>ลากิจ</span>&nbsp;${cb('out')}<span>ออกนอกบริเวณโรงเรียน เนื่องจาก</span><span class="f l"></span></div></div>
  <div class="ln">${cb('gov')}<span>ไปราชการ ตามคำสั่ง${esc(SET.school)} เลขที่</span><span class="f">${D.type==='gov'?esc(th(D.order)):''}</span></div>
- <div class="ln"><span>เรื่อง</span><span class="f l">${D.type==='gov'?esc(D.topic):''}</span></div>
+ <div class="wrapf" data-wrap="${esc(D.type==='gov'?D.topic:'')}"><div class="ln"><span>เรื่อง</span><span class="f l"></span></div></div>
  <div>ซึ่งข้าพเจ้ามีภาระการสอนตามตารางสอน และได้ประสานการสอนแทน ดังนี้</div>
  <div class="ln" style="font-weight:700"><span>มอบหมายการสอนแทนประจำวัน</span><span class="f">${esc(M.dayName)}</span><span>ที่</span><span class="f" style="flex:0 0 60px">${esc(M.dd)}</span><span>เดือน</span><span class="f">${esc(M.mm)}</span><span>พ.ศ.</span><span class="f" style="flex:0 0 70px">${esc(M.yy)}</span></div>
  <table><thead><tr><th style="width:76px">ชั่วโมงที่</th><th>วิชา</th><th style="width:90px">ชั้น</th><th style="width:180px">ครูที่สอนแทน</th><th style="width:140px">ลงชื่อครูที่สอนแทน</th></tr></thead><tbody>
@@ -364,8 +364,40 @@ function renderPaper(){
  <div class="box"><div>ความคิดเห็น</div><div class="ln"><span class="f l" style="padding-left:70px">${esc(D.comment)}</span></div><div class="ln"><span class="f"></span></div>
   <div class="center" style="margin-top:6px">ลงชื่อ ......................................................... หัวหน้ากลุ่มบริหารงานวิชาการ</div><div class="center">( ${esc(SET.head)} )</div><div class="center">ตำแหน่ง ${esc(SET.headPos)}</div></div>
  <div class="box"><div>เสนอพิจารณา &nbsp;<span class="cb"></span>อนุญาต &nbsp;<span class="cb"></span>ไม่อนุญาต</div><div class="center" style="margin-top:10px">ลงชื่อ .........................................................</div><div class="center">( ${esc(SET.boss)} )</div><div class="center">ตำแหน่ง ${esc(SET.bossPos)}</div></div>`;
- shrinkFits($('#paper'));fitPaper();
+ layoutWraps($('#paper'));shrinkFits($('#paper'));fitPaper();
 }
+/* Thai-aware wrapping: split at word boundaries (Intl.Segmenter), first line beside the label, the rest full width */
+const SEG=window.Intl&&Intl.Segmenter?new Intl.Segmenter('th',{granularity:'word'}):null;
+const thWords=t=>SEG?[...SEG.segment(t)].map(x=>x.segment):String(t).split(/(\s+)/);
+const gcs=t=>window.Intl&&Intl.Segmenter?[...new Intl.Segmenter('th',{granularity:'grapheme'}).segment(t)].map(x=>x.segment):[...t];
+let MCTX=null;
+function wrapThai(text,widths,font){
+ MCTX=MCTX||document.createElement('canvas').getContext('2d');MCTX.font=font;const m=t=>MCTX.measureText(t).width;
+ const lines=[];let cur='';const W=()=>widths[Math.min(lines.length,widths.length-1)];
+ const push=()=>{lines.push(cur.trim());cur=''};
+ for(let w of thWords(String(text).replace(/\s+/g,' ').trim())){
+  if(m(cur+w)<=W()){cur+=w;continue}
+  if(cur.trim())push();
+  if(/^\s+$/.test(w))continue;
+  while(m(w)>W()){let part='';for(const g of gcs(w)){if(m(part+g)>W())break;part+=g}if(!part)break;cur=part;push();w=w.slice(part.length)}
+  cur=w;
+ }
+ if(cur.trim()||!lines.length)push();
+ return lines;
+}
+function layoutWraps(root){
+ root.querySelectorAll('.wrapf').forEach(el=>{
+  el.querySelectorAll('.ln.more').forEach(x=>x.remove());
+  const f=el.querySelector('.f');const t=el.dataset.wrap||'';f.textContent='';
+  if(!t)return;
+  const cs=getComputedStyle(f);const font=`${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  const pad=parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight)+2;
+  const lines=wrapThai(t,[f.clientWidth-pad,el.clientWidth-pad],font);
+  f.textContent=lines[0]||'';
+  for(const ln of lines.slice(1)){const d=document.createElement('div');d.className='ln more';const s=document.createElement('span');s.className='f l';s.textContent=ln;d.appendChild(s);el.appendChild(d)}
+ });
+}
+document.fonts&&document.fonts.ready.then(()=>{if($('#paper'))try{renderPaper()}catch(e){}});
 function shrinkFits(root){root.querySelectorAll('.f.fit').forEach(f=>{let z=15;f.style.fontSize='';while(f.scrollWidth>f.clientWidth+1&&z>11){z-=.5;f.style.fontSize=z+'px'}})}
 function fitPaper(){const box=$('#pvBox');const w=box.clientWidth-28;const s=Math.min(1,w/794);$('#pvScale').style.transform=`scale(${s})`;$('#pvScale').style.height=(1123*s)+'px';$('#pvScale').style.width=(794*s)+'px'}
 document.addEventListener('click',e=>{if(e.target.id==='shClose'||e.target.id==='sheet')closeSheet()});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet()});
@@ -419,16 +451,19 @@ async function exportAs(kind){
 /* ---------- docx (WordprocessingML written by hand) ---------- */
 const X=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const FONT='TH SarabunPSK';
+let LINE=330;
+const zw=t=>thWords(String(t).replace(/\s+/g,' ').trim()).join('\u200b').replace(/\u200b(\s)\u200b/g,'$1');
 const SZ=28;
-function r(t,o={}){const pr=`<w:rPr><w:rFonts w:ascii="${FONT}" w:hAnsi="${FONT}" w:cs="${FONT}"/>${o.b?'<w:b/><w:bCs/>':''}${o.u?'<w:u w:val="dotted"/>':''}<w:sz w:val="${o.sz||SZ}"/><w:szCs w:val="${o.sz||SZ}"/></w:rPr>`;return `<w:r>${pr}<w:t xml:space="preserve">${X(t)}</w:t></w:r>`}
+function r(t,o={}){const pr=`<w:rPr><w:rFonts w:ascii="${FONT}" w:hAnsi="${FONT}" w:cs="${FONT}"/>${o.b?'<w:b/><w:bCs/>':''}<w:sz w:val="${o.sz||SZ}"/><w:szCs w:val="${o.sz||SZ}"/>${o.u?'<w:u w:val="dotted"/>':''}<w:lang w:bidi="th-TH"/></w:rPr>`;return `<w:r>${pr}<w:t xml:space="preserve">${X(t)}</w:t></w:r>`}
 const box1=on=>`<w:r><w:rPr><w:sz w:val="${SZ}"/><w:szCs w:val="${SZ}"/></w:rPr><w:sym w:font="Wingdings 2" w:char="${on?'F052':'F0A3'}"/></w:r>`;
 const tab=`<w:r><w:rPr><w:rFonts w:cs="${FONT}"/><w:sz w:val="28"/><w:szCs w:val="28"/></w:rPr><w:tab/></w:r>`;
-function p(runs,o={}){const tabs=o.tabs?`<w:tabs>${o.tabs.map(([pos,kind,lead])=>`<w:tab w:val="${kind||'left'}" w:leader="${lead||'none'}" w:pos="${pos}"/>`).join('')}</w:tabs>`:'';return `<w:p><w:pPr>${o.bd?'<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="000000"/></w:pBdr>':''}${tabs}<w:spacing w:before="${o.before||0}" w:after="0" w:line="${o.line||330}" w:lineRule="${o.auto?'auto':'exact'}"/>${o.ind?`<w:ind w:left="${o.ind[0]||0}" w:firstLine="${o.ind[1]||0}"/>`:''}${o.jc?`<w:jc w:val="${o.jc}"/>`:''}</w:pPr>${runs}</w:p>`}
+function p(runs,o={}){const tabs=o.tabs?`<w:tabs>${o.tabs.map(([pos,kind,lead])=>`<w:tab w:val="${kind||'left'}" w:leader="${lead||'none'}" w:pos="${pos}"/>`).join('')}</w:tabs>`:'';return `<w:p><w:pPr>${o.bd?'<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="000000"/></w:pBdr>':''}${tabs}<w:spacing w:before="${o.before||0}" w:after="0" w:line="${o.line||LINE}" w:lineRule="${o.auto?'auto':'exact'}"/>${o.ind?`<w:ind w:left="${o.ind[0]||0}" w:firstLine="${o.ind[1]||0}"/>`:''}${o.jc?`<w:jc w:val="${o.jc}"/>`:''}</w:pPr>${runs}</w:p>`}
 const W=9354;
 function tc(w,content,o={}){return `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.vc?'<w:vAlign w:val="center"/>':''}</w:tcPr>${content}</w:tc>`}
 async function buildDocx(){
  if(!window.JSZip)throw new Error('lib');
- const M=memoData();const ck=k=>box1(D.type===k);const dt=[[W,'right','dot']];
+ const M=memoData();const ck=k=>box1(D.type===k);
+ const longTxt=D.type==='gov'?(D.topic||'').length>60:(D.reason||'').length>45;LINE=longTxt?305:330;const dt=[[W,'right','dot']];
  const cols=[900,2500,1000,2654,2300];
  const border=`<w:tblBorders>${['top','left','bottom','right','insideH','insideV'].map(s=>`<w:${s} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`).join('')}</w:tblBorders>`;
  const trow=(cells,b)=>`<w:tr><w:trPr><w:trHeight w:val="320" w:hRule="atLeast"/></w:trPr>${cells.map((c,i)=>tc(cols[i],p(r(c,{b,sz:26}),{jc:i===1||i===3?(b?'center':'left'):'center'}),{vc:1})).join('')}</w:tr>`;
@@ -448,9 +483,9 @@ async function buildDocx(){
   p(r('เรื่อง ',{b:1,sz:32})+r(' มอบหมายการสอนแทนครู ไปราชการ / ลากิจ / ลาป่วย / ออกนอกบริเวณโรงเรียน',{sz:26}),{bd:1,line:400}),
   p(r('เรียน ',{b:1,sz:32})+r(' '+SET.dir),{before:120,line:400}),
   p(r('ด้วยข้าพเจ้า ')+r(' '+M.t.name+' ',{u:1})+r(' ตำแหน่ง ')+r(' '+M.pos+' ',{u:1,sz:M.pos.length>30?22:SZ})+tab,{tabs:[[W,'right','dot']],ind:[0,1440]}),
-  p(ck('sick')+r(' ลาป่วย ')+ck('personal')+r(' ลากิจ ')+ck('out')+r(' ออกนอกบริเวณโรงเรียน เนื่องจาก ')+r(D.type!=='gov'&&D.reason?' '+D.reason+' ':'',{u:1})+tab,{tabs:dt}),
-  p(ck('gov')+r(' ไปราชการ ตามคำสั่ง'+SET.school+' เลขที่ ')+r(D.type==='gov'&&D.order?' '+th(D.order)+' ':'',{u:1})+tab,{tabs:dt}),
-  p(r('เรื่อง ')+r(D.type==='gov'&&D.topic?' '+D.topic+' ':'',{u:1})+tab,{tabs:dt}),
+  p(ck('sick')+r(' ลาป่วย ')+ck('personal')+r(' ลากิจ ')+ck('out')+r(' ออกนอกบริเวณโรงเรียน เนื่องจาก ')+r(D.type!=='gov'&&D.reason?' '+zw(D.reason)+' ':'',{u:1})+tab,{tabs:dt}),
+  p(ck('gov')+r(' ไปราชการ ตามคำสั่ง'+SET.school+' เลขที่ ',{sz:26})+r(D.type==='gov'&&D.order?' '+th(D.order)+' ':'',{u:1,sz:26})+tab,{tabs:dt}),
+  p(r('เรื่อง ')+r(D.type==='gov'&&D.topic?' '+zw(D.topic)+' ':'',{u:1})+tab,{tabs:dt}),
   p(r('ซึ่งข้าพเจ้ามีภาระการสอนตามตารางสอน และได้ประสานการสอนแทน ดังนี้')),
   p(r('มอบหมายการสอนแทนประจำวัน ',{b:1})+r(' '+M.dayName+' ',{u:1,b:1})+r(' ที่ ',{b:1})+r(' '+M.dd+' ',{u:1,b:1})+r(' เดือน ',{b:1})+r(' '+M.mm+' ',{u:1,b:1})+r(' พ.ศ. ',{b:1})+r(' '+M.yy+' ',{u:1,b:1}),{before:60}),
   p('',{line:100}),table,
