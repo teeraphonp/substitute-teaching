@@ -364,7 +364,7 @@ function renderPaper(){
  <div class="box"><div>ความคิดเห็น</div><div class="ln"><span class="f l" style="padding-left:70px">${esc(D.comment)}</span></div><div class="ln"><span class="f"></span></div>
   <div class="center" style="margin-top:6px">ลงชื่อ ......................................................... หัวหน้ากลุ่มบริหารงานวิชาการ</div><div class="center">( ${esc(SET.head)} )</div><div class="center">ตำแหน่ง ${esc(SET.headPos)}</div></div>
  <div class="box"><div>เสนอพิจารณา &nbsp;<span class="cb"></span>อนุญาต &nbsp;<span class="cb"></span>ไม่อนุญาต</div><div class="center" style="margin-top:10px">ลงชื่อ .........................................................</div><div class="center">( ${esc(SET.boss)} )</div><div class="center">ตำแหน่ง ${esc(SET.bossPos)}</div></div>`;
- layoutWraps($('#paper'));shrinkFits($('#paper'));fitPaper();
+ thaiDigits($('#paper'));layoutWraps($('#paper'));shrinkFits($('#paper'));fitPaper();
 }
 /* Thai-aware wrapping: split at word boundaries (Intl.Segmenter), first line beside the label, the rest full width */
 const SEG=window.Intl&&Intl.Segmenter?new Intl.Segmenter('th',{granularity:'word'}):null;
@@ -385,10 +385,11 @@ function wrapThai(text,widths,font){
  if(cur.trim()||!lines.length)push();
  return lines;
 }
+function thaiDigits(root){if(!SET.thai)return;const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode())if(/\d/.test(n.nodeValue))n.nodeValue=th(n.nodeValue)}
 function layoutWraps(root){
  root.querySelectorAll('.wrapf').forEach(el=>{
   el.querySelectorAll('.ln.more').forEach(x=>x.remove());
-  const f=el.querySelector('.f');const t=el.dataset.wrap||'';f.textContent='';
+  const f=el.querySelector('.f');const t=th(el.dataset.wrap||'');f.textContent='';
   if(!t)return;
   const cs=getComputedStyle(f);const font=`${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
   const pad=parseFloat(cs.paddingLeft)+parseFloat(cs.paddingRight)+2;
@@ -454,7 +455,7 @@ const FONT='TH SarabunPSK';
 let LINE=330;
 const zw=t=>thWords(String(t).replace(/\s+/g,' ').trim()).join('\u200b').replace(/\u200b(\s)\u200b/g,'$1');
 const SZ=28;
-function r(t,o={}){const pr=`<w:rPr><w:rFonts w:ascii="${FONT}" w:hAnsi="${FONT}" w:cs="${FONT}"/>${o.b?'<w:b/><w:bCs/>':''}<w:sz w:val="${o.sz||SZ}"/><w:szCs w:val="${o.sz||SZ}"/>${o.u?'<w:u w:val="dotted"/>':''}<w:lang w:bidi="th-TH"/></w:rPr>`;return `<w:r>${pr}<w:t xml:space="preserve">${X(t)}</w:t></w:r>`}
+function r(t,o={}){const pr=`<w:rPr><w:rFonts w:ascii="${FONT}" w:hAnsi="${FONT}" w:cs="${FONT}"/>${o.b?'<w:b/><w:bCs/>':''}<w:sz w:val="${o.sz||SZ}"/><w:szCs w:val="${o.sz||SZ}"/>${o.u?'<w:u w:val="dotted"/>':''}<w:lang w:bidi="th-TH"/></w:rPr>`;return `<w:r>${pr}<w:t xml:space="preserve">${X(th(t))}</w:t></w:r>`}
 const box1=on=>`<w:r><w:rPr><w:sz w:val="${SZ}"/><w:szCs w:val="${SZ}"/></w:rPr><w:sym w:font="Wingdings 2" w:char="${on?'F052':'F0A3'}"/></w:r>`;
 const tab=`<w:r><w:rPr><w:rFonts w:cs="${FONT}"/><w:sz w:val="28"/><w:szCs w:val="28"/></w:rPr><w:tab/></w:r>`;
 function p(runs,o={}){const tabs=o.tabs?`<w:tabs>${o.tabs.map(([pos,kind,lead])=>`<w:tab w:val="${kind||'left'}" w:leader="${lead||'none'}" w:pos="${pos}"/>`).join('')}</w:tabs>`:'';return `<w:p><w:pPr>${o.bd?'<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="000000"/></w:pBdr>':''}${tabs}<w:spacing w:before="${o.before||0}" w:after="0" w:line="${o.line||LINE}" w:lineRule="${o.auto?'auto':'exact'}"/>${o.ind?`<w:ind w:left="${o.ind[0]||0}" w:firstLine="${o.ind[1]||0}"/>`:''}${o.jc?`<w:jc w:val="${o.jc}"/>`:''}</w:pPr>${runs}</w:p>`}
