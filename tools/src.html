@@ -244,7 +244,7 @@ const MO=['มกราคม','กุมภาพันธ์','มีนาค
 const TYPES={sick:'ลาป่วย',personal:'ลากิจ',out:'ออกนอกบริเวณโรงเรียน',gov:'ไปราชการ'};
 const DEF_POS='ครูโรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)';
 const SEED=JSON.parse(document.getElementById('seed').textContent);
-const DEF_SET={school:'โรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',dir:'ผู้อำนวยการโรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',head:'นายธีรพล  เพียรเพ็ง',headPos:'ครูโรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',boss:'นางสาวธิดา  เมฆวะทัต',bossPos:'ผู้อำนวยการโรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',thai:true,logo:'',pos:{}};
+const DEF_SET={school:'โรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',dir:'ผู้อำนวยการโรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',head:'นางสาวนฤมล  ถนอมพงษ์',headPos:'ครูโรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',boss:'นางสาวธิดา  เมฆวะทัต',bossPos:'ผู้อำนวยการโรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',thai:true,logo:'',pos:{}};
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -259,7 +259,8 @@ const ls={get(k,d){try{const v=localStorage.getItem('sub6.'+k);return v?JSON.par
 /* ---------- state ---------- */
 let OV=ls.get('ov',{});           // timetable overrides keyed by teacher index
 let RECS=ls.get('recs',{});       // records keyed by id
-let SET=Object.assign({},DEF_SET,ls.get('set',{}));
+const migSet=o=>{if(/ธีรพล/.test(o.head||''))o.head=DEF_SET.head;return o};
+let SET=migSet(Object.assign({},DEF_SET,ls.get('set',{})));
 let DB=null;
 function teachers(){const n=Math.max(SEED.length,...Object.keys(OV).map(k=>+k+1));const out=[];for(let i=0;i<n;i++){const o=OV[i];const s=SEED[i];const t=o&&o.days?{name:o.name,track:o.track,days:[0,1,2,3,4].map(d=>(o.days['d'+d]||[]).slice())}:s&&{name:s.name,track:s.track,days:s.days.map(d=>d.slice())};if(t&&!(o&&o.removed))out.push(Object.assign({i},t))}return out}
 let TS=teachers();
@@ -487,7 +488,7 @@ async function connect(){
   const db=await window.claude.use('db');if(!db)return;DB=db;$('#sync').textContent='กำลังเชื่อมต่อข้อมูลกลาง…';
   db.collection('records').onSnapshot(s=>{if(s.metadata?.fromCache&&!s.docs.length)return;const o={};s.docs.forEach(d=>o[d.id]=d.data());RECS=o;ls.set('recs',RECS);$('#sync').textContent='ข้อมูลใช้ร่วมกันทั้งโรงเรียน';refresh()},()=>{$('#sync').textContent='บันทึกในเครื่องนี้'});
   db.collection('timetable').onSnapshot(s=>{if(s.metadata?.fromCache&&!s.docs.length)return;const o={};s.docs.forEach(d=>o[d.id.slice(1)]=d.data());OV=o;ls.set('ov',OV);TS=teachers();fillSelects();refresh()},()=>{});
-  db.doc('settings/main').onSnapshot(s=>{if(s.exists){SET=Object.assign({},DEF_SET,s.data());ls.set('set',SET);loadSet();refresh()}},()=>{});
+  db.doc('settings/main').onSnapshot(s=>{if(s.exists){SET=migSet(Object.assign({},DEF_SET,s.data()));ls.set('set',SET);loadSet();refresh()}},()=>{});
  }catch(e){}
 }
 
