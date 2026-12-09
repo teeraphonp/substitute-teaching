@@ -270,6 +270,7 @@ function times(t){return TRACKS[t.track]||TRACKS.B}
 function busyAt(t,day,iv){const tm=times(t);for(let k=0;k<tm.length;k++){const c=t.days[day]?.[k];if(c&&ovl(span(tm[k]),iv))return cell(c)}return null}
 function load(t,day){return (t.days[day]||[]).filter(c=>c&&c[0]!=='*').length}
 function recsOn(date,exceptId){return Object.values(RECS).filter(r=>r.date===date&&r.id!==exceptId)}
+const noPrefix=n=>String(n||'').trim().replace(/^(ว่าที่\s*(ร\.?\s*ต\.?|ร้อยตรี)\s*(หญิง)?|นางสาว|นาง|นาย|ดร\.|Mrs\.?|Ms\.?|Mr\.?|Miss)\s*/i,'').replace(/\s+/g,' ');
 function subCounts(){const c={};for(const r of Object.values(RECS))for(const x of r.rows||[])if(x.sub>=0)c[x.sub]=(c[x.sub]||0)+1;return c}
 const groupOf=code=>code?code[0]:'';
 function profile(t){const g=new Set(),cl=new Set();for(const d of t.days)for(const s of d||[]){const c=cell(s);if(c&&!c.act){if(c.code)g.add(groupOf(c.code));c.cls.split(/[,\s]+/).filter(Boolean).forEach(x=>cl.add(x))}}return{g,cl}}
@@ -348,7 +349,7 @@ function renderPaper(){
  <div>ซึ่งข้าพเจ้ามีภาระการสอนตามตารางสอน และได้ประสานการสอนแทน ดังนี้</div>
  <div class="ln" style="font-weight:700"><span>มอบหมายการสอนแทนประจำวัน</span><span class="f">${esc(M.dayName)}</span><span>ที่</span><span class="f" style="flex:0 0 60px">${esc(M.dd)}</span><span>เดือน</span><span class="f">${esc(M.mm)}</span><span>พ.ศ.</span><span class="f" style="flex:0 0 70px">${esc(M.yy)}</span></div>
  <table><thead><tr><th style="width:76px">ชั่วโมงที่</th><th>วิชา</th><th style="width:90px">ชั้น</th><th style="width:180px">ครูที่สอนแทน</th><th style="width:140px">ลงชื่อครูที่สอนแทน</th></tr></thead><tbody>
- ${M.rows.map(r=>`<tr><td class="c">${th(r.n)}</td><td>${esc(r.subj)}</td><td class="c">${esc(th(r.cls))}</td><td>${esc(r.sub)}</td><td></td></tr>`).join('')}</tbody></table>
+ ${M.rows.map(r=>`<tr><td class="c">${th(r.n)}</td><td>${esc(r.subj)}</td><td class="c">${esc(th(r.cls))}</td><td>${esc(r.sub)}</td><td class="c">${esc(noPrefix(r.sub))}</td></tr>`).join('')}</tbody></table>
  <div style="text-indent:72px">ซึ่งข้าพเจ้าได้ตรวจสอบแล้วว่าผู้ที่รับสอนแทนไม่มีงานสอนใดๆ และได้ประสานการจัดกิจกรรมการเรียนรู้ การมอบหมายภาระงาน (ใบงาน ใบกิจกรรม ฯลฯ) กับนักเรียน ต่อครูที่รับสอนแทนแล้ว</div>
  <div class="ind">จึงเรียนมาเพื่อโปรดพิจารณา</div>
  <div class="sig"><div class="ln"><span>ลงชื่อ</span><span class="f"></span></div><div class="center">( ${esc(M.t.name)} )</div><div class="ln"><span>ตำแหน่ง</span><span class="f fit">${esc(M.pos)}</span></div></div>
@@ -399,10 +400,10 @@ function tc(w,content,o={}){return `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"
 async function buildDocx(){
  if(!window.JSZip)throw new Error('lib');
  const M=memoData();const ck=k=>box1(D.type===k);const dt=[[W,'right','dot']];
- const cols=[900,2800,1100,2754,1800];
+ const cols=[900,2500,1000,2654,2300];
  const border=`<w:tblBorders>${['top','left','bottom','right','insideH','insideV'].map(s=>`<w:${s} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`).join('')}</w:tblBorders>`;
  const trow=(cells,b)=>`<w:tr><w:trPr><w:trHeight w:val="320" w:hRule="atLeast"/></w:trPr>${cells.map((c,i)=>tc(cols[i],p(r(c,{b,sz:26}),{jc:i===1||i===3?(b?'center':'left'):'center'}),{vc:1})).join('')}</w:tr>`;
- const table=`<w:tbl><w:tblPr><w:tblW w:w="${W}" w:type="dxa"/>${border}<w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${cols.map(c=>`<w:gridCol w:w="${c}"/>`).join('')}</w:tblGrid>${trow(['ชั่วโมงที่','วิชา','ชั้น','ครูที่สอนแทน','ลงชื่อครูที่สอนแทน'],1)}${M.rows.map(x=>trow([th(x.n),x.subj,th(x.cls),x.sub,''])).join('')}</w:tbl>`;
+ const table=`<w:tbl><w:tblPr><w:tblW w:w="${W}" w:type="dxa"/>${border}<w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${cols.map(c=>`<w:gridCol w:w="${c}"/>`).join('')}</w:tblGrid>${trow(['ชั่วโมงที่','วิชา','ชั้น','ครูที่สอนแทน','ลงชื่อครูที่สอนแทน'],1)}${M.rows.map(x=>trow([th(x.n),x.subj,th(x.cls),x.sub,noPrefix(x.sub)])).join('')}</w:tbl>`;
  const boxP=(inner)=>`<w:tbl><w:tblPr><w:tblW w:w="${W}" w:type="dxa"/>${border}<w:tblCellMar><w:left w:w="160" w:type="dxa"/><w:right w:w="160" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="${W}"/></w:tblGrid>${inner.map(x=>`<w:tr>${tc(W,x)}</w:tr>`).join('')}</w:tbl>`;
  const inW=W-320;
  const box=boxP([
