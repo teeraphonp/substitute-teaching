@@ -352,7 +352,7 @@ function renderPaper(){
  ${M.rows.map(r=>`<tr><td class="c">${th(r.n)}</td><td>${esc(r.subj)}</td><td class="c">${esc(th(r.cls))}</td><td>${esc(r.sub)}</td><td class="c">${esc(noPrefix(r.sub))}</td></tr>`).join('')}</tbody></table>
  <div style="text-indent:72px">ซึ่งข้าพเจ้าได้ตรวจสอบแล้วว่าผู้ที่รับสอนแทนไม่มีงานสอนใดๆ และได้ประสานการจัดกิจกรรมการเรียนรู้ การมอบหมายภาระงาน (ใบงาน ใบกิจกรรม ฯลฯ) กับนักเรียน ต่อครูที่รับสอนแทนแล้ว</div>
  <div class="ind">จึงเรียนมาเพื่อโปรดพิจารณา</div>
- <div class="sig"><div class="ln"><span>ลงชื่อ</span><span class="f"></span></div><div class="center">( ${esc(M.t.name)} )</div><div class="ln"><span>ตำแหน่ง</span><span class="f fit">${esc(M.pos)}</span></div></div>
+ <div class="sig"><div class="ln"><span>ลงชื่อ</span><span class="f" style="text-align:center">${esc(noPrefix(M.t.name))}</span></div><div class="center">( ${esc(M.t.name)} )</div><div class="ln"><span>ตำแหน่ง</span><span class="f fit">${esc(M.pos)}</span></div></div>
  <div class="box"><div>ความคิดเห็น</div><div class="ln"><span class="f l" style="padding-left:70px">${esc(D.comment)}</span></div><div class="ln"><span class="f"></span></div>
   <div class="center" style="margin-top:6px">ลงชื่อ ......................................................... หัวหน้ากลุ่มบริหารงานวิชาการ</div><div class="center">( ${esc(SET.head)} )</div><div class="center">ตำแหน่ง ${esc(SET.headPos)}</div></div>
  <div class="box"><div>เสนอพิจารณา &nbsp;<span class="cb"></span>อนุญาต &nbsp;<span class="cb"></span>ไม่อนุญาต</div><div class="center" style="margin-top:10px">ลงชื่อ .........................................................</div><div class="center">( ${esc(SET.boss)} )</div><div class="center">ตำแหน่ง ${esc(SET.bossPos)}</div></div>`;
@@ -427,7 +427,7 @@ async function buildDocx(){
   p('',{line:100}),table,
   p(r('ซึ่งข้าพเจ้าได้ตรวจสอบแล้วว่าผู้ที่รับสอนแทนไม่มีงานสอนใดๆ และได้ประสานการจัดกิจกรรมการเรียนรู้ การมอบหมายภาระงาน (ใบงาน ใบกิจกรรม ฯลฯ) กับนักเรียน ต่อครูที่รับสอนแทนแล้ว'),{ind:[0,1440],before:60,jc:'thaiDistribute'}),
   p(r('จึงเรียนมาเพื่อโปรดพิจารณา'),{ind:[0,1440]}),
-  p(r('ลงชื่อ ')+tab,{tabs:[[W,'right','dot']],ind:[4200],before:80}),
+  p(r('ลงชื่อ ')+r('  '+noPrefix(M.t.name)+'  ',{u:1})+tab,{tabs:[[W,'right','dot']],ind:[4200],before:80}),
   p(r('( '+M.t.name+' )'),{ind:[4200],jc:'center'}),
   p(r('ตำแหน่ง ')+r(' '+M.pos+' ',{u:1,sz:M.pos.length>30?26:SZ})+tab,{tabs:[[W,'right','dot']],ind:[M.pos.length>30?2800:4200]}),
   box
