@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ระบบจัดสอนแทน</title>
+<meta name="claude:search" content="Web app for arranging substitute teachers at a Thai school: pick the absent teacher and date, see which teachers are free in each period from the timetables, and fill the official substitute-teaching memo form. The memo previews as an A4 page and exports as PNG, PDF or Word. Also shows a daily free-period grid, editable teacher timetables and a history of substitutions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:ital,wght@0,400;0,700;1,400&family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a school office tool, calm and exact
+   IDEA the official บันทึกข้อความ memo lying on the academic office desk, filled as you choose
+   PICTURE the live A4 memo itself, beside the controls that fill it
+   COLOUR school green ground band, white paper, orange accent from the school crest
+   TYPE IBM Plex Sans Thai for the app, Sarabun for the memo
+   LAYOUT laptop: controls left, memo right; phone: controls, then memo */
+:root{color-scheme:light dark;--bg:light-dark(#eef1ec,#121815);--panel:light-dark(#ffffff,#1b231f);--ink:light-dark(#17201b,#e6ece8);--mute:light-dark(#5d6b63,#9aa9a1);--line:light-dark(#d6ddd8,#2e3a34);--green:#1f6b45;--green2:light-dark(#e3f1e8,#1d3a2b);--orange:#e5732a;--org2:light-dark(#fdeee2,#3a2a1d);--red:light-dark(#b3261e,#f2a29c);--red2:light-dark(#fbe6e4,#3b2120)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+header.top{background:var(--green);color:#fff;padding:14px max(3vw,16px) 0}
+.brand{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.brand h1{font-size:clamp(24px,3vw,32px);line-height:1.05;margin:0;letter-spacing:-.01em}
+.brand p{margin:0;opacity:.85;font-size:15px}
+.sync{margin-left:auto;font-size:13px;background:rgba(255,255,255,.14);padding:4px 10px;border-radius:99px}
+nav.tabs{display:flex;gap:4px;margin-top:12px;overflow-x:auto}
+nav.tabs button{flex:none;background:none;border:0;color:#fff;opacity:.8;padding:10px 16px;border-radius:10px 10px 0 0;cursor:pointer;white-space:nowrap;min-height:44px}
+nav.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1;font-weight:600}
+main{padding:18px max(3vw,16px) 40px}
+.view{display:none}.view.on{display:block}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:18px;align-items:start}
+@media(max-width:1000px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card+.card{margin-top:14px}
+.card h2{font-size:19px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.step{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--green);color:#fff;font-size:14px;flex:none}
+label{display:block;font-size:14px;color:var(--mute);margin:8px 0 4px}
+input[type=text],input[type=date],select,textarea{width:100%;font-size:16px;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--panel);min-height:44px}
+textarea{min-height:64px;resize:vertical}
+input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-visible{outline:3px solid var(--orange);outline-offset:1px}
+.row2{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:0 12px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:8px 14px;cursor:pointer;min-height:44px}
+.seg button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
+.btn{border:0;border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer;font-weight:600;background:var(--green2);color:var(--ink)}
+.btn.pri{background:var(--green);color:#fff}
+.btn.acc{background:var(--orange);color:#fff}
+.btn.ghost{background:none;border:1px solid var(--line)}
+.btn.danger{background:var(--red2);color:var(--red)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.note{font-size:14px;color:var(--mute);margin:6px 0 0}
+.warn{background:var(--org2);border-radius:10px;padding:8px 12px;font-size:14px;margin-top:8px}
+.per{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px}
+.per.off{opacity:.55}
+.per-h{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.per-h .no{font-weight:700;background:var(--green2);border-radius:8px;padding:2px 10px;white-space:nowrap}
+.per-h .tm{font-size:14px;color:var(--mute);white-space:nowrap}
+.per-h .sj{flex:1 1 200px}
+.per-h input[type=checkbox]{width:22px;height:22px;accent-color:var(--green)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:10px;padding:6px 10px;cursor:pointer;text-align:left;line-height:1.3;min-height:44px}
+.chip small{display:block;color:var(--mute);font-size:13px}
+.chip[aria-pressed=true]{border-color:var(--green);background:var(--green2);box-shadow:inset 0 0 0 1px var(--green)}
+.tag{display:inline-block;font-size:12px;background:var(--org2);border-radius:6px;padding:0 6px;margin-left:4px}
+.pv-wrap{position:sticky;top:10px}
+.pv-tools{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.pv-box{background:light-dark(#cfd6d1,#0b0f0d);border-radius:14px;padding:14px;overflow:hidden}
+.pv-scale{transform-origin:0 0}
+#exportHost{position:fixed;left:-20000px;top:0}
+/* the memo: fixed A4 at 96 dpi */
+.paper{width:794px;height:1123px;background:#fff;color:#000;font:15px/1.5 "Sarabun",serif;padding:40px 60px 24px 90px;position:relative;box-shadow:0 2px 12px rgba(0,0,0,.25)}
+.paper .hd{position:relative;height:62px}
+.paper .hd img{position:absolute;left:0;top:0;width:58px;height:58px;object-fit:contain}
+.paper .hd h3{margin:0;text-align:center;font-size:29px;font-weight:700;padding-top:16px;line-height:1.2}
+.paper b{font-weight:700}
+.paper .lb{font-size:19px;font-weight:700;white-space:nowrap}
+.ln{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
+.f{flex:1;border-bottom:1.3px dotted #000;text-align:center;padding:0 4px;min-height:1.5em;overflow:hidden;text-overflow:clip;white-space:nowrap}
+.f.l{text-align:left}
+.rule{border-bottom:1px solid #000;margin:4px 0 8px}
+.ind{padding-left:72px}
+.cb{display:inline-block;width:13px;height:13px;border:1.2px solid #000;margin-right:5px;position:relative;top:1px}
+.cb.x::after{content:"";position:absolute;left:3px;top:-2px;width:5px;height:10px;border:solid #000;border-width:0 2px 2px 0;transform:rotate(40deg)}
+.paper table{width:100%;border-collapse:collapse;margin:6px 0 6px;font-size:14.5px}
+.paper th,.paper td{border:1px solid #000;padding:0 6px;height:24px;line-height:1.35;white-space:nowrap;overflow:hidden}
+.paper th{font-weight:700}
+.paper td.c{text-align:center}
+.sig{margin-left:300px}
+.sig .ln{margin-top:4px}
+.box{border:1px solid #000;padding:4px 12px 6px;margin-top:6px}
+.box+.box{margin-top:-1px}
+.center{text-align:center}
+/* tables in app */
+.scroll{overflow-x:auto}
+table.t{border-collapse:collapse;width:100%;font-size:14px}
+table.t th,table.t td{border:1px solid var(--line);padding:6px 8px;vertical-align:top}
+table.t th{background:var(--green2);text-align:left;white-space:nowrap}
+table.t td.free{background:light-dark(#e6f5ec,#183326);color:light-dark(#1f6b45,#9fe0bb);font-weight:600;text-align:center}
+table.t td.act{background:light-dark(#f2f2ef,#222a26);color:var(--mute)}
+table.t td.ab{background:var(--red2);color:var(--red);text-align:center;font-weight:600}
+table.t td.sb{background:var(--org2);text-align:center}
+table.t td.nm{white-space:nowrap;font-weight:600}
+.tt td{cursor:pointer;min-width:110px}
+.tt td:hover{outline:2px solid var(--orange);outline-offset:-2px}
+.tt td small,table.t td small{display:block;color:var(--mute)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;margin:8px 0}
+.legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:4px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#17201b;color:#fff;padding:10px 18px;border-radius:10px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;max-width:90vw}
+.toast.on{opacity:1}
+.rec{display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line);padding:10px 0}
+.rec .w{flex:1 1 260px}
+.stat{display:flex;align-items:center;gap:8px;font-size:14px;margin:4px 0}
+.stat .nm{width:220px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stat .b{height:14px;background:var(--orange);border-radius:4px}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+@media(max-width:600px){.sig{margin-left:300px}.stat .nm{width:140px}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <div><h1>ระบบจัดสอนแทน</h1><p id="schoolLine">โรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์) · ภาคเรียนที่ 2 ปีการศึกษา 2569</p></div>
+    <span class="sync" id="sync">บันทึกในเครื่องนี้</span>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-v="make" aria-selected="true">จัดสอนแทน</button>
+    <button role="tab" data-v="free" aria-selected="false">ครูว่างรายวัน</button>
+    <button role="tab" data-v="tt" aria-selected="false">ตารางสอนครู</button>
+    <button role="tab" data-v="hist" aria-selected="false">ประวัติการสอนแทน</button>
+    <button role="tab" data-v="set" aria-selected="false">ตั้งค่า</button>
+  </nav>
+</header>
+<main>
+<section class="view on" id="v-make">
+ <div class="grid">
+  <div>
+   <div class="card">
+    <h2><span class="step">1</span>ครูผู้ขอสอนแทน และวันที่</h2>
+    <div class="row2">
+     <div><label for="fT">ชื่อครู</label><select id="fT"></select></div>
+     <div><label for="fPos">ตำแหน่ง</label><input type="text" id="fPos" placeholder="เช่น ครู, ครูผู้ช่วย, ครูอัตราจ้าง"></div>
+     <div><label for="fDate">วันที่ต้องการให้สอนแทน</label><input type="date" id="fDate"></div>
+     <div><label for="fMemo">วันที่ของบันทึกข้อความ</label><input type="date" id="fMemo"></div>
+    </div>
+    <p class="note" id="dayNote"></p>
+   </div>
+   <div class="card">
+    <h2><span class="step">2</span>สาเหตุ</h2>
+    <div class="seg" id="fType">
+     <button data-k="sick" aria-pressed="false">ลาป่วย</button><button data-k="personal" aria-pressed="false">ลากิจ</button><button data-k="out" aria-pressed="false">ออกนอกบริเวณโรงเรียน</button><button data-k="gov" aria-pressed="false">ไปราชการ</button>
+    </div>
+    <div id="reasonBox"><label for="fReason">เนื่องจาก</label><input type="text" id="fReason" placeholder="เช่น มีไข้ ไปพบแพทย์"></div>
+    <div id="govBox" class="row2"><div><label for="fOrder">คำสั่งโรงเรียน เลขที่</label><input type="text" id="fOrder" placeholder="เช่น 125/2569"></div><div><label for="fTopic">เรื่อง</label><input type="text" id="fTopic" placeholder="เรื่องตามคำสั่ง"></div></div>
+    <div class="row2"><div><label for="fDoc">เลขที่หนังสือ (ที่ ...)</label><input type="text" id="fDoc" placeholder="เว้นว่างได้"></div></div>
+   </div>
+   <div class="card">
+    <h2><span class="step">3</span>คาบที่ต้องสอนแทน และครูที่ว่าง</h2>
+    <p class="note">ระบบตรวจตารางสอนทุกคนตามช่วงเวลาจริงของแต่ละคาบ ครูที่เสนอชื่อจะไม่มีสอน ไม่มีกิจกรรม ไม่ได้ลา และยังไม่ได้รับมอบหมายสอนแทนในเวลาเดียวกัน เรียงตามความเหมาะสม (เคยสอนชั้นนี้ · กลุ่มสาระเดียวกัน · ภาระวันนั้นน้อย)</p>
+    <div id="periods"></div>
+   </div>
+   <div class="card">
+    <h2><span class="step">4</span>ความคิดเห็นหัวหน้าวิชาการ</h2>
+    <input type="text" id="fComment" aria-label="ความคิดเห็น">
+    <div class="bar" style="margin-top:12px"><button class="btn pri" id="bSave">บันทึกการจัดสอนแทน</button><button class="btn ghost" id="bNew">เริ่มใบใหม่</button><span class="note" id="saveNote"></span></div>
+   </div>
+  </div>
+  <div class="pv-wrap">
+   <div class="pv-tools"><button class="btn acc" data-x="pdf">ส่งออก PDF</button><button class="btn acc" data-x="docx">ส่งออก Word (.docx)</button><button class="btn acc" data-x="png">ส่งออกภาพ PNG</button><button class="btn ghost" data-x="jpg">ภาพ JPG</button></div>
+   <div class="pv-box" id="pvBox"><div class="pv-scale" id="pvScale"><div class="paper" id="paper"></div></div></div>
+  </div>
+ </div>
+</section>
+
+<section class="view" id="v-free">
+ <div class="card">
+  <h2>ครูว่างรายวัน</h2>
+  <div class="row2"><div><label for="frDate">วันที่</label><input type="date" id="frDate"></div><div><label for="frQ">ค้นหาชื่อครู</label><input type="text" id="frQ" placeholder="พิมพ์บางส่วนของชื่อ"></div></div>
+  <div class="legend"><span><i style="background:#cdebd8"></i>ว่าง</span><span><i style="background:#ececE6"></i>กิจกรรม</span><span><i style="background:#f6d2cf"></i>ลา / ไม่อยู่</span><span><i style="background:#f9dcc5"></i>สอนแทน</span></div>
+  <p class="note">คอลัมน์ใช้เวลาของชั้น ป.4 ขึ้นไป (8 คาบ) ครูชั้น ป.1–3 แสดงวิชาที่คาบเวลาเหลื่อมกัน</p>
+  <div class="scroll"><table class="t" id="frTable"></table></div>
+ </div>
+</section>
+
+<section class="view" id="v-tt">
+ <div class="card">
+  <h2>ตารางสอนครู</h2>
+  <div class="row2"><div><label for="ttT">เลือกครู</label><select id="ttT"></select></div><div><label for="ttName">ชื่อครู (แก้ไขได้)</label><input type="text" id="ttName"></div><div><label for="ttTrack">ช่วงเวลาเรียน</label><select id="ttTrack"><option value="A">ป.1–3 (7 คาบ)</option><option value="B">ป.4 ขึ้นไป (8 คาบ)</option><option value="E">พิเศษ (8 คาบ พักเที่ยง 11.50)</option></select></div></div>
+  <p class="note">แตะช่องในตารางเพื่อแก้ไข การแก้ไขมีผลต่อการตรวจครูว่างทันที</p>
+  <div class="scroll" style="margin-top:10px"><table class="t tt" id="ttTable"></table></div>
+  <div class="card" id="cellEd" style="margin-top:12px;display:none">
+   <h2 id="ceTitle">แก้ไขคาบ</h2>
+   <div class="seg" id="ceType"><button data-k="teach" aria-pressed="false">สอน</button><button data-k="act" aria-pressed="false">กิจกรรม / งานอื่น</button><button data-k="free" aria-pressed="false">ว่าง</button></div>
+   <div class="row2"><div><label for="ceSubj">รหัสและชื่อวิชา / ชื่อกิจกรรม</label><input type="text" id="ceSubj"></div><div><label for="ceCls">ชั้น</label><input type="text" id="ceCls"></div></div>
+   <div class="bar" style="margin-top:10px"><button class="btn pri" id="ceOk">บันทึกช่องนี้</button><button class="btn ghost" id="ceCancel">ยกเลิก</button></div>
+  </div>
+  <div class="bar" style="margin-top:12px"><button class="btn danger" id="ttReset">คืนค่าตารางของครูคนนี้ตามต้นฉบับ</button><button class="btn ghost" id="ttAdd">เพิ่มครูใหม่</button></div>
+ </div>
+</section>
+
+<section class="view" id="v-hist">
+ <div class="grid">
+  <div class="card"><h2>รายการที่บันทึกไว้</h2><div id="recList"></div></div>
+  <div class="card"><h2>จำนวนครั้งที่สอนแทน (รายคาบ)</h2><p class="note">ใช้ช่วยกระจายภาระให้ทั่วถึง ระบบจะเลื่อนครูที่สอนแทนน้อยกว่าขึ้นก่อน</p><div id="stats"></div></div>
+ </div>
+</section>
+
+<section class="view" id="v-set">
+ <div class="card">
+  <h2>ข้อมูลในแบบฟอร์ม</h2>
+  <div class="row2">
+   <div><label for="sSchool">ส่วนราชการ</label><input type="text" id="sSchool"></div>
+   <div><label for="sDir">เรียน (ผู้รับ)</label><input type="text" id="sDir"></div>
+   <div><label for="sHead">ชื่อหัวหน้ากลุ่มบริหารงานวิชาการ</label><input type="text" id="sHead"></div>
+   <div><label for="sHeadPos">ตำแหน่งหัวหน้าวิชาการ</label><input type="text" id="sHeadPos"></div>
+   <div><label for="sBoss">ชื่อผู้อำนวยการ</label><input type="text" id="sBoss"></div>
+   <div><label for="sBossPos">ตำแหน่งผู้อำนวยการ</label><input type="text" id="sBossPos"></div>
+  </div>
+  <label><input type="checkbox" id="sThai" style="width:20px;height:20px;vertical-align:-4px"> ใช้เลขไทยในแบบฟอร์ม</label>
+  <label for="sLogo">ตราครุฑ (อัปโหลดภาพ PNG พื้นใสเพื่อความคมชัด)</label><input type="file" id="sLogo" accept="image/png,image/jpeg">
+  <div class="bar" style="margin-top:12px"><button class="btn pri" id="sSave">บันทึกการตั้งค่า</button><button class="btn ghost" id="sLogoReset">ใช้ตราครุฑเดิม</button></div>
+ </div>
+ <div class="card">
+  <h2>สำรองและนำเข้าข้อมูล</h2>
+  <p class="note">ไฟล์สำรองเก็บตารางสอนที่แก้ไข ประวัติการสอนแทน และการตั้งค่าทั้งหมด</p>
+  <div class="bar" style="margin-top:10px"><button class="btn" id="bBackup">ดาวน์โหลดไฟล์สำรอง (.json)</button><label class="btn ghost" style="margin:0;color:inherit;display:inline-flex;align-items:center">นำเข้าไฟล์สำรอง<input type="file" id="bImport" accept=".json,application/json" hidden></label></div>
+ </div>
+</section>
+</main>
+<div id="exportHost"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script id="seed" type="application/json">__DATA__</script>
+<script>
+{
+const GARUDA0='data:image/png;base64,__GARUDA__';
+const TRACKS={A:['08.30-09.20','09.20-10.10','10.10-11.00','12.30-13.20','13.20-14.10','14.10-15.00','15.30-16.30'],B:['08.30-09.20','09.20-10.10','10.10-11.00','11.00-11.50','12.50-13.40','13.40-14.30','14.30-15.20','15.30-16.30'],E:['08.30-09.20','09.20-10.10','10.10-11.00','11.00-11.50','12.30-13.20','13.20-14.10','14.10-15.00','15.30-16.30']};
+const WD=['อาทิตย์','จันทร์','อังคาร','พุธ','พฤหัสบดี','ศุกร์','เสาร์'];
+const MO=['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+const TYPES={sick:'ลาป่วย',personal:'ลากิจ',out:'ออกนอกบริเวณโรงเรียน',gov:'ไปราชการ'};
+const SEED=JSON.parse(document.getElementById('seed').textContent);
+const DEF_SET={school:'โรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',dir:'ผู้อำนวยการโรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',head:'นายธีรพล  เพียรเพ็ง',headPos:'ครูโรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',boss:'นางสาวธิดา  เมฆวะทัต',bossPos:'ผู้อำนวยการโรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',thai:true,logo:'',pos:{}};
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parseD=s=>{const [y,m,d]=(s||'').split('-').map(Number);return y?new Date(y,m-1,d):null};
+const toMin=t=>{const [h,m]=t.split('.').map(Number);return h*60+m};
+const span=t=>t.split('-').map(toMin);
+const ovl=(a,b)=>a[0]<b[1]&&b[0]<a[1];
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2600)};
+const ls={get(k,d){try{const v=localStorage.getItem('sub6.'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('sub6.'+k,JSON.stringify(v))}catch(e){}}};
+
+/* ---------- state ---------- */
+let OV=ls.get('ov',{});           // timetable overrides keyed by teacher index
+let RECS=ls.get('recs',{});       // records keyed by id
+let SET=Object.assign({},DEF_SET,ls.get('set',{}));
+let DB=null;
+function teachers(){const n=Math.max(SEED.length,...Object.keys(OV).map(k=>+k+1));const out=[];for(let i=0;i<n;i++){const o=OV[i];const s=SEED[i];const t=o&&o.days?{name:o.name,track:o.track,days:[0,1,2,3,4].map(d=>(o.days['d'+d]||[]).slice())}:s&&{name:s.name,track:s.track,days:s.days.map(d=>d.slice())};if(t&&!(o&&o.removed))out.push(Object.assign({i},t))}return out}
+let TS=teachers();
+const T=i=>TS.find(t=>t.i===i);
+function cell(s){if(!s)return null;if(s[0]==='*')return{act:true,subj:s.slice(1),cls:'',code:''};const k=s.indexOf('|');const a=k<0?s:s.slice(0,k),b=k<0?'':s.slice(k+1);const m=a.match(/^([ก-ฮA-Za-z]\d{5})\s*(.*)$/);return{act:false,subj:a,cls:b,code:m?m[1]:'',name:m?m[2]:a}}
+function times(t){return TRACKS[t.track]||TRACKS.B}
+function busyAt(t,day,iv){const tm=times(t);for(let k=0;k<tm.length;k++){const c=t.days[day]?.[k];if(c&&ovl(span(tm[k]),iv))return cell(c)}return null}
+function load(t,day){return (t.days[day]||[]).filter(c=>c&&c[0]!=='*').length}
+function recsOn(date,exceptId){return Object.values(RECS).filter(r=>r.date===date&&r.id!==exceptId)}
+function subCounts(){const c={};for(const r of Object.values(RECS))for(const x of r.rows||[])if(x.sub>=0)c[x.sub]=(c[x.sub]||0)+1;return c}
+const groupOf=code=>code?code[0]:'';
+function profile(t){const g=new Set(),cl=new Set();for(const d of t.days)for(const s of d||[]){const c=cell(s);if(c&&!c.act){if(c.code)g.add(groupOf(c.code));c.cls.split(/[,\s]+/).filter(Boolean).forEach(x=>cl.add(x))}}return{g,cl}}
+
+/* ---------- draft ---------- */
+const today=ymd(new Date());
+let D=ls.get('draft',null)||newDraft();
+function newDraft(){return{id:null,t:TS[0].i,date:today,memo:today,type:'sick',reason:'',order:'',topic:'',doc:'',rows:{},comment:'รับทราบและดำเนินการจัดสอนแทน'}}
+const dayIdx=s=>{const d=parseD(s);return d?d.getDay()-1:-1};
+
+function candidates(slot){
+ const t=T(D.t),day=dayIdx(D.date);const iv=span(times(t)[slot]);const c=cell(t.days[day][slot]);
+ const other=recsOn(D.date,D.id);const absent=new Set(other.map(r=>r.t));
+ const booked=new Map();for(const r of other)for(const x of r.rows||[]){if(x.sub>=0&&ovl(span(x.time),iv))booked.set(x.sub,r)}
+ for(const [k,x] of Object.entries(D.rows))if(+k!==slot&&x.on&&x.sub>=0&&ovl(span(times(t)[+k]),iv))booked.set(x.sub,{self:1});
+ const cnt=subCounts();const cls=(c?.cls||'').split(/[,\s]+/).filter(Boolean);const g=groupOf(c?.code);
+ return TS.filter(x=>x.i!==D.t).map(x=>{
+  const p=profile(x);const busy=busyAt(x,day,iv);
+  const st=absent.has(x.i)?'ไม่อยู่ (ลา/ราชการ)':booked.has(x.i)?'สอนแทนคาบอื่นในเวลานี้แล้ว':busy?(busy.act?busy.subj:busy.subj+' '+busy.cls):'';
+  const knows=cls.some(k=>p.cl.has(k)),same=g&&p.g.has(g);
+  const score=(knows?30:0)+(same?20:0)-load(x,day)*3-(cnt[x.i]||0)*2;
+  return{x,free:!st,st,knows,same,ld:load(x,day),cnt:cnt[x.i]||0,score}
+ }).sort((a,b)=>b.free-a.free||b.score-a.score)
+}
+
+/* ---------- render make view ---------- */
+function fillSelects(){const o=TS.map(t=>`<option value="${t.i}">${esc(t.name)}</option>`).join('');$('#fT').innerHTML=o;$('#ttT').innerHTML=o}
+function renderMake(){
+ const t=T(D.t)||TS[0];D.t=t.i;
+ $('#fT').value=t.i;$('#fPos').value=SET.pos[t.i]||'ครู';$('#fDate').value=D.date;$('#fMemo').value=D.memo;$('#fReason').value=D.reason;$('#fOrder').value=D.order;$('#fTopic').value=D.topic;$('#fDoc').value=D.doc;$('#fComment').value=D.comment;
+ $$('#fType button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===D.type));
+ $('#reasonBox').style.display=D.type==='gov'?'none':'';$('#govBox').style.display=D.type==='gov'?'':'none';
+ const day=dayIdx(D.date);const box=$('#periods');
+ if(day<0||day>4){$('#dayNote').textContent='';box.innerHTML='<p class="warn">วันที่เลือกเป็นวันหยุดสุดสัปดาห์ ไม่มีคาบสอน</p>';renderPaper();return}
+ $('#dayNote').textContent='วัน'+WD[day+1]+' · ครูมีสอน '+load(t,day)+' คาบ'+(D.id?' · กำลังแก้ไขรายการที่บันทึกไว้':'');
+ const tm=times(t);let h='';
+ tm.forEach((time,k)=>{
+  const c=cell(t.days[day][k]);if(!c||c.act)return;
+  const r=D.rows[k]||(D.rows[k]={on:true,sub:-1});
+  const cs=candidates(k);const free=cs.filter(z=>z.free);
+  h+=`<div class="per${r.on?'':' off'}"><div class="per-h"><input type="checkbox" data-on="${k}" ${r.on?'checked':''} aria-label="ต้องการสอนแทนคาบ ${k+1}"><span class="no">คาบ ${k+1}</span><span class="tm">${time} น.</span><span class="sj">${esc(c.subj)} <b>${esc(c.cls)}</b></span></div>`;
+  if(r.on){
+   h+=`<div class="chips">`+free.slice(0,6).map(z=>`<button class="chip" data-k="${k}" data-s="${z.x.i}" aria-pressed="${r.sub===z.x.i}">${esc(z.x.name)}${z.knows?'<span class="tag">เคยสอนชั้นนี้</span>':z.same?'<span class="tag">กลุ่มสาระเดียวกัน</span>':''}<small>วันนี้สอน ${z.ld} คาบ · สอนแทนแล้ว ${z.cnt} คาบ</small></button>`).join('')+`</div>`;
+   h+=`<label for="sel${k}">${free.length?'ครูที่ว่างทั้งหมด '+free.length+' คน หรือเลือกเอง':'ไม่มีครูว่างในคาบนี้'}</label><select id="sel${k}" data-sel="${k}"><option value="-1">— ยังไม่เลือก —</option><optgroup label="ว่าง">${free.map(z=>`<option value="${z.x.i}" ${r.sub===z.x.i?'selected':''}>${esc(z.x.name)}</option>`).join('')}</optgroup><optgroup label="ไม่ว่าง">${cs.filter(z=>!z.free).map(z=>`<option value="${z.x.i}" ${r.sub===z.x.i?'selected':''}>${esc(z.x.name)} — ${esc(z.st)}</option>`).join('')}</optgroup></select>`;
+   const pick=cs.find(z=>z.x.i===r.sub);if(pick&&!pick.free)h+=`<p class="warn">ครูที่เลือกไม่ว่างในคาบนี้: ${esc(pick.st)}</p>`;
+  }
+  h+='</div>';
+ });
+ box.innerHTML=h||'<p class="note">วันนี้ครูไม่มีคาบสอน</p>';
+ renderPaper();ls.set('draft',D);
+}
+
+/* ---------- the memo ---------- */
+const th=s=>SET.thai?String(s).replace(/\d/g,d=>'๐๑๒๓๔๕๖๗๘๙'[d]):String(s);
+function memoData(){
+ const t=T(D.t),day=dayIdx(D.date),d=parseD(D.date),m=parseD(D.memo);const tm=times(t);const rows=[];
+ for(let k=0;k<8;k++){const r=D.rows[k];const c=day>=0&&day<5?cell(t.days[day]?.[k]):null;if(r&&r.on&&c&&!c.act)rows.push({n:k+1,subj:c.subj,cls:c.cls,sub:r.sub>=0?(T(r.sub)?.name||''):''});else rows.push({n:k+1,subj:'',cls:'',sub:''})}
+ return{t,pos:SET.pos[t.i]||'ครู',rows,
+  memoDate:m?th(m.getDate()+' '+MO[m.getMonth()]+' '+(m.getFullYear()+543)):'',
+  dayName:d?WD[d.getDay()]:'',dd:d?th(d.getDate()):'',mm:d?MO[d.getMonth()]:'',yy:d?th(d.getFullYear()+543):'',
+  docNo:D.doc?th(D.doc):'',beYear:th((m||d||new Date()).getFullYear()+543),tracks:tm}
+}
+function renderPaper(){
+ const M=memoData();const cb=k=>`<span class="cb${D.type===k?' x':''}"></span>`;
+ $('#paper').innerHTML=`
+ <div class="hd"><img src="${esc(SET.logo||GARUDA0)}" alt=""><h3>บันทึกข้อความ</h3></div>
+ <div class="ln"><span class="lb">ส่วนราชการ</span><span class="f l">${esc(SET.school)}</span></div>
+ <div class="ln"><span class="lb">ที่</span><span class="f" style="flex:0 0 120px">${esc(M.docNo)}</span><span>/${esc(M.beYear)}</span><span style="flex:0 0 60px"></span><span class="lb">วันที่</span><span class="f">${esc(M.memoDate)}</span></div>
+ <div class="ln"><span class="lb">เรื่อง</span><span>มอบหมายการสอนแทนครู ไปราชการ / ลากิจ / ลาป่วย / ออกนอกบริเวณโรงเรียน</span></div>
+ <div class="rule"></div>
+ <div class="ln"><span class="lb">เรียน</span><span>${esc(SET.dir)}</span></div>
+ <div class="ln ind"><span>ด้วยข้าพเจ้า</span><span class="f">${esc(M.t.name)}</span><span>ตำแหน่ง</span><span class="f" style="flex:0 0 190px">${esc(M.pos)}</span></div>
+ <div class="ln">${cb('sick')}<span>ลาป่วย</span>&nbsp;${cb('personal')}<span>ลากิจ</span>&nbsp;${cb('out')}<span>ออกนอกบริเวณโรงเรียน เนื่องจาก</span><span class="f l">${D.type!=='gov'?esc(D.reason):''}</span></div>
+ <div class="ln">${cb('gov')}<span>ไปราชการ ตามคำสั่ง${esc(SET.school)} เลขที่</span><span class="f">${D.type==='gov'?esc(th(D.order)):''}</span></div>
+ <div class="ln"><span>เรื่อง</span><span class="f l">${D.type==='gov'?esc(D.topic):''}</span></div>
+ <div>ซึ่งข้าพเจ้ามีภาระการสอนตามตารางสอน และได้ประสานการสอนแทน ดังนี้</div>
+ <div class="ln" style="font-weight:700"><span>มอบหมายการสอนแทนประจำวัน</span><span class="f">${esc(M.dayName)}</span><span>ที่</span><span class="f" style="flex:0 0 60px">${esc(M.dd)}</span><span>เดือน</span><span class="f">${esc(M.mm)}</span><span>พ.ศ.</span><span class="f" style="flex:0 0 70px">${esc(M.yy)}</span></div>
+ <table><thead><tr><th style="width:76px">ชั่วโมงที่</th><th>วิชา</th><th style="width:90px">ชั้น</th><th style="width:180px">ครูที่สอนแทน</th><th style="width:140px">ลงชื่อครูที่สอนแทน</th></tr></thead><tbody>
+ ${M.rows.map(r=>`<tr><td class="c">${th(r.n)}</td><td>${esc(r.subj)}</td><td class="c">${esc(th(r.cls))}</td><td>${esc(r.sub)}</td><td></td></tr>`).join('')}</tbody></table>
+ <div style="text-indent:72px">ซึ่งข้าพเจ้าได้ตรวจสอบแล้วว่าผู้ที่รับสอนแทนไม่มีงานสอนใดๆ และได้ประสานการจัดกิจกรรมการเรียนรู้ การมอบหมายภาระงาน (ใบงาน ใบกิจกรรม ฯลฯ) กับนักเรียน ต่อครูที่รับสอนแทนแล้ว</div>
+ <div class="ind">จึงเรียนมาเพื่อโปรดพิจารณา</div>
+ <div class="sig"><div class="ln"><span>ลงชื่อ</span><span class="f"></span></div><div class="center">( ${esc(M.t.name)} )</div><div class="ln"><span>ตำแหน่ง</span><span class="f">${esc(M.pos)}</span></div></div>
+ <div class="box"><div>ความคิดเห็น</div><div class="ln"><span class="f l" style="padding-left:70px">${esc(D.comment)}</span></div><div class="ln"><span class="f"></span></div>
+  <div class="center" style="margin-top:6px">ลงชื่อ ......................................................... หัวหน้ากลุ่มบริหารงานวิชาการ</div><div class="center">( ${esc(SET.head)} )</div><div class="center">ตำแหน่ง ${esc(SET.headPos)}</div></div>
+ <div class="box"><div>เสนอพิจารณา &nbsp;<span class="cb"></span>อนุญาต &nbsp;<span class="cb"></span>ไม่อนุญาต</div><div class="center" style="margin-top:10px">ลงชื่อ .........................................................</div><div class="center">( ${esc(SET.boss)} )</div><div class="center">ตำแหน่ง ${esc(SET.bossPos)}</div></div>`;
+ fitPaper();
+}
+function fitPaper(){const box=$('#pvBox');const w=box.clientWidth-28;const s=Math.min(1,w/794);$('#pvScale').style.transform=`scale(${s})`;$('#pvScale').style.height=(1123*s)+'px';$('#pvScale').style.width=(794*s)+'px'}
+const ro=new ResizeObserver(fitPaper);ro.observe($('#pvBox'));
+
+/* ---------- exports ---------- */
+let DL=null;
+async function saveFile(name,blob){
+ if(DL){try{await DL.save({filename:name,data:blob});toast('บันทึกไฟล์ '+name+' แล้ว');return}catch(e){if(e&&e.code==='declined'){toast('ยกเลิกการบันทึกไฟล์');return}if(e&&e.code==='rate_limited'){toast('กรุณารอสักครู่แล้วลองอีกครั้ง');return}}}
+ try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast('กำลังดาวน์โหลด '+name)}catch(e){toast('หน้านี้ไม่อนุญาตให้ดาวน์โหลดไฟล์')}
+}
+function fname(ext){const t=T(D.t);return 'บันทึกสอนแทน_'+t.name.replace(/\s+/g,'')+'_'+D.date+'.'+ext}
+async function snap(){
+ if(!window.html2canvas)throw new Error('lib');await document.fonts.ready;
+ const host=$('#exportHost');host.innerHTML='';const c=$('#paper').cloneNode(true);c.removeAttribute('id');c.style.boxShadow='none';host.appendChild(c);
+ const cv=await html2canvas(c,{scale:2.5,backgroundColor:'#ffffff',useCORS:true,logging:false});host.innerHTML='';return cv
+}
+const cvBlob=(cv,type,q)=>new Promise(r=>cv.toBlob(r,type,q));
+async function exportAs(kind){
+ const btns=$$('.pv-tools button');btns.forEach(b=>b.disabled=true);
+ try{
+  if(kind==='docx'){await saveFile(fname('docx'),await buildDocx());return}
+  const cv=await snap();
+  if(kind==='png')await saveFile(fname('png'),await cvBlob(cv,'image/png'));
+  else if(kind==='jpg')await saveFile(fname('jpg'),await cvBlob(cv,'image/jpeg',.93));
+  else{const pdf=new jspdf.jsPDF({unit:'mm',format:'a4'});pdf.addImage(cv.toDataURL('image/jpeg',.95),'JPEG',0,0,210,297);await saveFile(fname('pdf'),pdf.output('blob'))}
+ }catch(e){toast(e.message==='lib'?'กำลังโหลดเครื่องมือส่งออก ลองอีกครั้งในอีกครู่':'ส่งออกไม่สำเร็จ: '+e.message)}
+ finally{btns.forEach(b=>b.disabled=false)}
+}
+
+/* ---------- docx (WordprocessingML written by hand) ---------- */
+const X=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const FONT='TH SarabunPSK';
+const SZ=28;
+function r(t,o={}){const pr=`<w:rPr><w:rFonts w:ascii="${FONT}" w:hAnsi="${FONT}" w:cs="${FONT}"/>${o.b?'<w:b/><w:bCs/>':''}${o.u?'<w:u w:val="dotted"/>':''}<w:sz w:val="${o.sz||SZ}"/><w:szCs w:val="${o.sz||SZ}"/></w:rPr>`;return `<w:r>${pr}<w:t xml:space="preserve">${X(t)}</w:t></w:r>`}
+const box1=on=>`<w:r><w:rPr><w:sz w:val="${SZ}"/><w:szCs w:val="${SZ}"/></w:rPr><w:sym w:font="Wingdings 2" w:char="${on?'F052':'F0A3'}"/></w:r>`;
+const tab=`<w:r><w:rPr><w:rFonts w:cs="${FONT}"/><w:sz w:val="28"/><w:szCs w:val="28"/></w:rPr><w:tab/></w:r>`;
+function p(runs,o={}){const tabs=o.tabs?`<w:tabs>${o.tabs.map(([pos,kind,lead])=>`<w:tab w:val="${kind||'left'}" w:leader="${lead||'none'}" w:pos="${pos}"/>`).join('')}</w:tabs>`:'';return `<w:p><w:pPr>${o.bd?'<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="000000"/></w:pBdr>':''}${tabs}<w:spacing w:before="${o.before||0}" w:after="0" w:line="${o.line||330}" w:lineRule="${o.auto?'auto':'exact'}"/>${o.ind?`<w:ind w:left="${o.ind[0]||0}" w:firstLine="${o.ind[1]||0}"/>`:''}${o.jc?`<w:jc w:val="${o.jc}"/>`:''}</w:pPr>${runs}</w:p>`}
+const W=9354;
+function tc(w,content,o={}){return `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${o.vc?'<w:vAlign w:val="center"/>':''}</w:tcPr>${content}</w:tc>`}
+async function buildDocx(){
+ if(!window.JSZip)throw new Error('lib');
+ const M=memoData();const ck=k=>box1(D.type===k);const dt=[[W,'right','dot']];
+ const cols=[900,2800,1100,2754,1800];
+ const border=`<w:tblBorders>${['top','left','bottom','right','insideH','insideV'].map(s=>`<w:${s} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`).join('')}</w:tblBorders>`;
+ const trow=(cells,b)=>`<w:tr><w:trPr><w:trHeight w:val="320" w:hRule="atLeast"/></w:trPr>${cells.map((c,i)=>tc(cols[i],p(r(c,{b,sz:26}),{jc:i===1||i===3?(b?'center':'left'):'center'}),{vc:1})).join('')}</w:tr>`;
+ const table=`<w:tbl><w:tblPr><w:tblW w:w="${W}" w:type="dxa"/>${border}<w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${cols.map(c=>`<w:gridCol w:w="${c}"/>`).join('')}</w:tblGrid>${trow(['ชั่วโมงที่','วิชา','ชั้น','ครูที่สอนแทน','ลงชื่อครูที่สอนแทน'],1)}${M.rows.map(x=>trow([th(x.n),x.subj,th(x.cls),x.sub,''])).join('')}</w:tbl>`;
+ const boxP=(inner)=>`<w:tbl><w:tblPr><w:tblW w:w="${W}" w:type="dxa"/>${border}<w:tblCellMar><w:left w:w="160" w:type="dxa"/><w:right w:w="160" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="${W}"/></w:tblGrid>${inner.map(x=>`<w:tr>${tc(W,x)}</w:tr>`).join('')}</w:tbl>`;
+ const inW=W-320;
+ const box=boxP([
+  p(r('ความคิดเห็น'),{before:60})+p(r(D.comment+' ',{u:1})+tab,{tabs:[[inW,'right','dot']],ind:[0,1100]})+p(tab,{tabs:[[inW,'right','dot']]})+
+  p(r('ลงชื่อ ')+tab+r(' หัวหน้ากลุ่มบริหารงานวิชาการ'),{tabs:[[4600,'left','dot']],before:120,ind:[1300]})+p(r('( '+SET.head+' )'),{jc:'center'})+p(r('ตำแหน่ง '+SET.headPos),{jc:'center'}),
+  p(r('เสนอพิจารณา  ')+box1(0)+r(' อนุญาต  ')+box1(0)+r(' ไม่อนุญาต'),{before:60})+p(r('ลงชื่อ ')+tab,{tabs:[[6300,'left','dot']],before:120,ind:[2400]})+p(r('( '+SET.boss+' )'),{jc:'center'})+p(r('ตำแหน่ง '+SET.bossPos),{jc:'center'})
+ ]);
+ const img=`<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="540000" cy="540000"/><wp:docPr id="1" name="Garuda"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="1" name="garuda.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdImg"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="540000" cy="540000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
+ const body=[
+  p(img+tab+r('บันทึกข้อความ',{b:1,sz:58}),{tabs:[[W/2,'center']],auto:1}),
+  p(r('ส่วนราชการ ',{b:1,sz:32})+r(' '+SET.school+' ',{u:1})+tab,{tabs:dt,line:400}),
+  p(r('ที่ ',{b:1,sz:32})+r(' '+(M.docNo||'          ')+' ',{u:1})+r('/'+M.beYear)+tab+r('วันที่ ',{b:1,sz:32})+r(' '+M.memoDate+' ',{u:1})+tab,{tabs:[[4300,'left'],[W,'right','dot']],line:400}),
+  p(r('เรื่อง ',{b:1,sz:32})+r(' มอบหมายการสอนแทนครู ไปราชการ / ลากิจ / ลาป่วย / ออกนอกบริเวณโรงเรียน',{sz:26}),{bd:1,line:400}),
+  p(r('เรียน ',{b:1,sz:32})+r(' '+SET.dir),{before:120,line:400}),
+  p(r('ด้วยข้าพเจ้า ')+r(' '+M.t.name+' ',{u:1})+tab+r(' ตำแหน่ง ')+r(' '+M.pos+' ',{u:1})+tab,{tabs:[[5800,'left','dot'],[W,'right','dot']],ind:[0,1440]}),
+  p(ck('sick')+r(' ลาป่วย ')+ck('personal')+r(' ลากิจ ')+ck('out')+r(' ออกนอกบริเวณโรงเรียน เนื่องจาก ')+r(D.type!=='gov'&&D.reason?' '+D.reason+' ':'',{u:1})+tab,{tabs:dt}),
+  p(ck('gov')+r(' ไปราชการ ตามคำสั่ง'+SET.school+' เลขที่ ')+r(D.type==='gov'&&D.order?' '+th(D.order)+' ':'',{u:1})+tab,{tabs:dt}),
+  p(r('เรื่อง ')+r(D.type==='gov'&&D.topic?' '+D.topic+' ':'',{u:1})+tab,{tabs:dt}),
+  p(r('ซึ่งข้าพเจ้ามีภาระการสอนตามตารางสอน และได้ประสานการสอนแทน ดังนี้')),
+  p(r('มอบหมายการสอนแทนประจำวัน ',{b:1})+r(' '+M.dayName+' ',{u:1,b:1})+r(' ที่ ',{b:1})+r(' '+M.dd+' ',{u:1,b:1})+r(' เดือน ',{b:1})+r(' '+M.mm+' ',{u:1,b:1})+r(' พ.ศ. ',{b:1})+r(' '+M.yy+' ',{u:1,b:1}),{before:60}),
+  p('',{line:100}),table,
+  p(r('ซึ่งข้าพเจ้าได้ตรวจสอบแล้วว่าผู้ที่รับสอนแทนไม่มีงานสอนใดๆ และได้ประสานการจัดกิจกรรมการเรียนรู้ การมอบหมายภาระงาน (ใบงาน ใบกิจกรรม ฯลฯ) กับนักเรียน ต่อครูที่รับสอนแทนแล้ว'),{ind:[0,1440],before:60,jc:'thaiDistribute'}),
+  p(r('จึงเรียนมาเพื่อโปรดพิจารณา'),{ind:[0,1440]}),
+  p(r('ลงชื่อ ')+tab,{tabs:[[W,'right','dot']],ind:[4200],before:80}),
+  p(r('( '+M.t.name+' )'),{ind:[4200],jc:'center'}),
+  p(r('ตำแหน่ง ')+r(' '+M.pos+' ',{u:1})+tab,{tabs:[[W,'right','dot']],ind:[4200]}),
+  box
+ ].join('');
+ const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="720" w:right="1134" w:bottom="500" w:left="1418" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body></w:document>`;
+ const zip=new JSZip();
+ zip.file('[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>');
+ zip.file('_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
+ const logo=SET.logo||GARUDA0;const ext=logo.startsWith('data:image/jpeg')?'jpeg':'png';
+ zip.file('word/_rels/document.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdImg" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/garuda.${ext}"/><Relationship Id="rIdSt" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`);
+ zip.file('word/styles.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${FONT}" w:hAnsi="${FONT}" w:eastAsia="${FONT}" w:cs="${FONT}"/><w:sz w:val="28"/><w:szCs w:val="28"/><w:lang w:val="th-TH" w:bidi="th-TH"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`);
+ zip.file('word/document.xml',doc);
+ zip.file('word/media/garuda.'+ext,logo.split(',')[1],{base64:true});
+ return zip.generateAsync({type:'blob'});
+}
+
+/* ---------- free grid ---------- */
+function renderFree(){
+ const ds=$('#frDate').value||today;const day=dayIdx(ds);const q=$('#frQ').value.trim();const tb=$('#frTable');
+ if(day<0||day>4){tb.innerHTML='<tr><td>วันที่เลือกเป็นวันหยุด</td></tr>';return}
+ const B=TRACKS.B;const recs=recsOn(ds,null);const absent=new Set(recs.map(r=>r.t));
+ const subs=[];for(const r of recs)for(const x of r.rows||[])if(x.sub>=0)subs.push({s:x.sub,iv:span(x.time),who:T(r.t)?.name||''});
+ const cnt=B.map(()=>0);
+ const rows=TS.filter(t=>!q||t.name.includes(q)).map(t=>`<tr><td class="nm">${esc(t.name)}<small>${t.track==='A'?'ป.1–3':''}</small></td>${B.map((tm,k)=>{const iv=span(tm);if(absent.has(t.i))return '<td class="ab">ลา</td>';const sb=subs.find(z=>z.s===t.i&&ovl(z.iv,iv));if(sb)return `<td class="sb">สอนแทน<small>${esc(sb.who)}</small></td>`;const c=busyAt(t,day,iv);if(!c){cnt[k]++;return '<td class="free">ว่าง</td>'}return c.act?`<td class="act">${esc(c.subj)}</td>`:`<td>${esc(c.code||c.subj)}<small>${esc(c.cls)}</small></td>`}).join('')}</tr>`).join('');
+ tb.innerHTML=`<thead><tr><th>วัน${WD[day+1]}</th>${B.map((tm,k)=>`<th>คาบ ${k+1}<small style="display:block;font-weight:400">${tm}</small></th>`).join('')}</tr></thead><tbody>${rows}<tr><th>ครูว่าง</th>${cnt.map(c=>`<th>${c} คน</th>`).join('')}</tr></tbody>`;
+}
+
+/* ---------- timetable editor ---------- */
+let ED=null;
+function renderTT(){
+ const t=T(+$('#ttT').value)||TS[0];$('#ttT').value=t.i;$('#ttTrack').value=t.track;$('#ttName').value=t.name;const tm=times(t);
+ $('#ttTable').innerHTML=`<thead><tr><th>วัน</th>${tm.map((x,k)=>`<th>คาบ ${k+1}<small style="display:block;font-weight:400">${x}</small></th>`).join('')}</tr></thead><tbody>${[0,1,2,3,4].map(d=>`<tr><th>${WD[d+1]}</th>${tm.map((x,k)=>{const c=cell(t.days[d][k]);return c?(c.act?`<td class="act" data-d="${d}" data-k="${k}">${esc(c.subj)}</td>`:`<td data-d="${d}" data-k="${k}">${esc(c.subj)}<small>${esc(c.cls)}</small></td>`):`<td class="free" data-d="${d}" data-k="${k}">ว่าง</td>`}).join('')}</tr>`).join('')}</tbody>`;
+}
+function openCell(d,k){const t=T(+$('#ttT').value);const c=cell(t.days[d][k]);ED={d,k,type:c?(c.act?'act':'teach'):'free'};$('#cellEd').style.display='';$('#ceTitle').textContent='แก้ไขวัน'+WD[d+1]+' คาบ '+(k+1)+' · '+t.name;$('#ceSubj').value=c?c.subj:'';$('#ceCls').value=c?c.cls:'';setCeType();$('#ceSubj').focus()}
+function setCeType(){$$('#ceType button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===ED.type));$('#ceCls').disabled=ED.type!=='teach';$('#ceSubj').disabled=ED.type==='free'}
+function writeTeacher(t){const o={name:t.name,track:t.track,days:{}};t.days.forEach((d,i)=>o.days['d'+i]=d.slice());OV[t.i]=o;persist('ov',t.i,o)}
+
+/* ---------- history ---------- */
+function renderHist(){
+ const list=Object.values(RECS).sort((a,b)=>b.date.localeCompare(a.date)||(b.saved||0)-(a.saved||0));
+ $('#recList').innerHTML=list.length?list.map(r=>{const d=parseD(r.date);return `<div class="rec"><div class="w"><b>${esc(T(r.t)?.name||r.tname)}</b> · ${esc(TYPES[r.type]||'')}<br><span class="note">วัน${WD[d.getDay()]} ${d.getDate()} ${MO[d.getMonth()]} ${d.getFullYear()+543} · ${(r.rows||[]).map(x=>'คาบ '+x.n+' → '+esc(T(x.sub)?.name||'ยังไม่ระบุ')).join(', ')}</span></div><button class="btn" data-open="${esc(r.id)}">เปิด</button><button class="btn danger" data-del="${esc(r.id)}">ลบ</button></div>`}).join(''):'<p class="note">ยังไม่มีรายการ เมื่อกด "บันทึกการจัดสอนแทน" รายการจะแสดงที่นี่ และระบบจะไม่เสนอครูคนเดิมซ้ำในเวลาเดียวกัน</p>';
+ const c=subCounts();const arr=TS.map(t=>[t.name,c[t.i]||0]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);const mx=Math.max(1,...arr.map(x=>x[1]));
+ $('#stats').innerHTML=arr.length?arr.map(([n,v])=>`<div class="stat"><span class="nm">${esc(n)}</span><span class="b" style="width:${v/mx*50}%"></span><span>${v}</span></div>`).join(''):'<p class="note">ยังไม่มีข้อมูล</p>';
+}
+
+/* ---------- persistence: shared db when available, else this browser ---------- */
+function persist(kind,id,val){
+ if(kind==='rec'){if(val)RECS[id]=val;else delete RECS[id];ls.set('recs',RECS)}
+ if(kind==='ov'){if(val)OV[id]=val;else delete OV[id];ls.set('ov',OV);TS=teachers()}
+ if(kind==='set')ls.set('set',SET);
+ if(!DB)return;
+ const path=kind==='rec'?'records/'+id:kind==='ov'?'timetable/t'+id:'settings/main';
+ const ref=DB.doc(path);(val===null?ref.delete():ref.set(JSON.parse(JSON.stringify(val)))).catch(()=>toast('บันทึกลงระบบกลางไม่สำเร็จ ข้อมูลยังอยู่ในเครื่องนี้'));
+}
+async function connect(){
+ if(!window.claude?.use)return;
+ try{DL=await window.claude.use('downloads')}catch(e){}
+ try{
+  const db=await window.claude.use('db');if(!db)return;DB=db;$('#sync').textContent='กำลังเชื่อมต่อข้อมูลกลาง…';
+  db.collection('records').onSnapshot(s=>{if(s.metadata?.fromCache&&!s.docs.length)return;const o={};s.docs.forEach(d=>o[d.id]=d.data());RECS=o;ls.set('recs',RECS);$('#sync').textContent='ข้อมูลใช้ร่วมกันทั้งโรงเรียน';refresh()},()=>{$('#sync').textContent='บันทึกในเครื่องนี้'});
+  db.collection('timetable').onSnapshot(s=>{if(s.metadata?.fromCache&&!s.docs.length)return;const o={};s.docs.forEach(d=>o[d.id.slice(1)]=d.data());OV=o;ls.set('ov',OV);TS=teachers();fillSelects();refresh()},()=>{});
+  db.doc('settings/main').onSnapshot(s=>{if(s.exists){SET=Object.assign({},DEF_SET,s.data());ls.set('set',SET);loadSet();refresh()}},()=>{});
+ }catch(e){}
+}
+
+/* ---------- wiring ---------- */
+let VIEW='make';
+function refresh(){if(VIEW==='make')renderMake();if(VIEW==='free')renderFree();if(VIEW==='tt')renderTT();if(VIEW==='hist')renderHist()}
+function show(v){VIEW=v;$$('nav.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));$$('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));try{history.replaceState(null,'','#'+v)}catch(e){}refresh();if(v==='make')fitPaper()}
+$$('nav.tabs button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+$('#fT').onchange=e=>{D.t=+e.target.value;D.rows={};renderMake()};
+$('#fPos').oninput=e=>{SET.pos[D.t]=e.target.value;persist('set');renderPaper()};
+$('#fDate').onchange=e=>{D.date=e.target.value;D.rows={};renderMake()};
+$('#fMemo').onchange=e=>{D.memo=e.target.value;renderPaper();ls.set('draft',D)};
+[['#fReason','reason'],['#fOrder','order'],['#fTopic','topic'],['#fDoc','doc'],['#fComment','comment']].forEach(([s,k])=>$(s).oninput=e=>{D[k]=e.target.value;renderPaper();ls.set('draft',D)});
+$('#fType').onclick=e=>{const b=e.target.closest('button');if(!b)return;D.type=b.dataset.k;renderMake()};
+$('#periods').onclick=e=>{const c=e.target.closest('.chip');if(c){const k=+c.dataset.k,s=+c.dataset.s;D.rows[k].sub=D.rows[k].sub===s?-1:s;renderMake()}};
+$('#periods').onchange=e=>{const t=e.target;if(t.dataset.on!==undefined){D.rows[t.dataset.on].on=t.checked;renderMake()}if(t.dataset.sel!==undefined){D.rows[t.dataset.sel].sub=+t.value;renderMake()}};
+$('#bSave').onclick=()=>{
+ const t=T(D.t),day=dayIdx(D.date);if(day<0||day>4){toast('วันที่เลือกไม่ใช่วันเรียน');return}
+ const tm=times(t);const rows=Object.entries(D.rows).filter(([k,x])=>x.on&&cell(t.days[day][+k])&&!cell(t.days[day][+k]).act).map(([k,x])=>{const c=cell(t.days[day][+k]);return{n:+k+1,time:tm[+k],subj:c.subj,cls:c.cls,sub:x.sub}});
+ if(!rows.length){toast('ยังไม่มีคาบที่ต้องสอนแทน');return}
+ const id=D.id||('r'+Date.now().toString(36));D.id=id;
+ persist('rec',id,{id,t:D.t,tname:t.name,date:D.date,memo:D.memo,type:D.type,reason:D.reason,order:D.order,topic:D.topic,doc:D.doc,comment:D.comment,rows,saved:Date.now()});
+ const miss=rows.filter(x=>x.sub<0).length;$('#saveNote').textContent=miss?'บันทึกแล้ว ยังไม่ได้เลือกครู '+miss+' คาบ':'บันทึกแล้ว';toast('บันทึกการจัดสอนแทนแล้ว');renderMake();
+};
+$('#bNew').onclick=()=>{D=newDraft();D.t=+$('#fT').value;$('#saveNote').textContent='';renderMake()};
+$$('.pv-tools button').forEach(b=>b.onclick=()=>exportAs(b.dataset.x));
+$('#frDate').onchange=renderFree;$('#frQ').oninput=renderFree;
+$('#ttT').onchange=()=>{$('#cellEd').style.display='none';renderTT()};
+$('#ttTrack').onchange=e=>{const t=T(+$('#ttT').value);t.track=e.target.value;const n=TRACKS[t.track].length;t.days=t.days.map(d=>{const x=d.slice(0,n);while(x.length<n)x.push('');return x});writeTeacher(t);renderTT()};
+$('#ttTable').onclick=e=>{const td=e.target.closest('td[data-d]');if(td)openCell(+td.dataset.d,+td.dataset.k)};
+$('#ceType').onclick=e=>{const b=e.target.closest('button');if(b){ED.type=b.dataset.k;setCeType()}};
+$('#ceCancel').onclick=()=>{$('#cellEd').style.display='none'};
+$('#ceOk').onclick=()=>{const t=T(+$('#ttT').value);const s=$('#ceSubj').value.trim().replace(/[|;*]/g,' '),c=$('#ceCls').value.trim().replace(/[|;]/g,' ');t.days[ED.d][ED.k]=ED.type==='free'||!s?'':ED.type==='act'?'*'+s:s+'|'+c;writeTeacher(t);$('#cellEd').style.display='none';renderTT();toast('บันทึกตารางแล้ว')};
+$('#ttReset').onclick=()=>{const i=+$('#ttT').value;if(!SEED[i]){toast('ครูคนนี้เพิ่มใหม่ ไม่มีตารางต้นฉบับ');return}persist('ov',i,null);fillSelects();$('#ttT').value=i;renderTT();toast('คืนค่าตารางแล้ว')};
+$('#ttAdd').onclick=()=>{const i=Math.max(...TS.map(t=>t.i))+1;const t={i,name:'ครูใหม่ '+(i+1),track:'B',days:[0,1,2,3,4].map(()=>Array(8).fill(''))};writeTeacher(t);fillSelects();$('#ttT').value=i;renderTT();$('#ttName').focus();$('#ttName').select();toast('เพิ่มครูแล้ว พิมพ์ชื่อในช่องชื่อครู')};
+$('#ttName').onchange=e=>{const t=T(+$('#ttT').value);const v=e.target.value.trim();if(!v)return;t.name=v;writeTeacher(t);fillSelects();$('#ttT').value=t.i;toast('เปลี่ยนชื่อแล้ว')};
+$('#recList').onclick=e=>{const o=e.target.closest('[data-open]'),d=e.target.closest('[data-del]');
+ if(o){const r=RECS[o.dataset.open];D={id:r.id,t:r.t,date:r.date,memo:r.memo||r.date,type:r.type,reason:r.reason||'',order:r.order||'',topic:r.topic||'',doc:r.doc||'',comment:r.comment||'',rows:{}};const tm=times(T(r.t));for(const x of r.rows)D.rows[x.n-1]={on:true,sub:x.sub};const day=dayIdx(r.date);T(r.t).days[day].forEach((c,k)=>{if(!D.rows[k])D.rows[k]={on:false,sub:-1}});show('make')}
+ if(d){if(d.dataset.sure){persist('rec',d.dataset.del,null);if(D.id===d.dataset.del)D.id=null;renderHist();toast('ลบรายการแล้ว')}else{d.dataset.sure=1;d.textContent='กดอีกครั้งเพื่อยืนยัน'}}};
+function loadSet(){$('#sSchool').value=SET.school;$('#sDir').value=SET.dir;$('#sHead').value=SET.head;$('#sHeadPos').value=SET.headPos;$('#sBoss').value=SET.boss;$('#sBossPos').value=SET.bossPos;$('#sThai').checked=SET.thai}
+$('#sSave').onclick=()=>{SET.school=$('#sSchool').value;SET.dir=$('#sDir').value;SET.head=$('#sHead').value;SET.headPos=$('#sHeadPos').value;SET.boss=$('#sBoss').value;SET.bossPos=$('#sBossPos').value;SET.thai=$('#sThai').checked;persist('set');toast('บันทึกการตั้งค่าแล้ว')};
+$('#sLogo').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');const s=Math.min(1,300/Math.max(im.width,im.height));c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);SET.logo=c.toDataURL('image/png');persist('set');toast('เปลี่ยนตราแล้ว')};im.src=rd.result};rd.readAsDataURL(f)};
+$('#sLogoReset').onclick=()=>{SET.logo='';persist('set');toast('ใช้ตราครุฑเดิมแล้ว')};
+$('#bBackup').onclick=()=>saveFile('สำรองข้อมูลสอนแทน_'+today+'.json',new Blob([JSON.stringify({v:1,ov:OV,recs:RECS,set:SET},null,1)],{type:'application/json'}));
+$('#bImport').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(s=>{const j=JSON.parse(s);if(j.v!==1)throw 0;Object.entries(j.ov||{}).forEach(([k,v])=>persist('ov',k,v));Object.entries(j.recs||{}).forEach(([k,v])=>persist('rec',k,v));SET=Object.assign({},DEF_SET,j.set||{});persist('set');fillSelects();loadSet();refresh();toast('นำเข้าข้อมูลแล้ว')}).catch(()=>toast('ไฟล์ไม่ถูกต้อง'))};
+
+fillSelects();loadSet();$('#frDate').value=today;
+const h=location.hash.slice(1);show(['make','free','tt','hist','set'].includes(h)?h:'make');
+setTimeout(connect,0);
+}
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+</body>
+</html>
