@@ -46,6 +46,10 @@ input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-vis
 .seg{display:flex;flex-wrap:wrap;gap:6px}
 .seg button{border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:8px 14px;cursor:pointer;min-height:44px}
 .seg button[aria-pressed=true]{background:var(--green);border-color:var(--green);color:#fff}
+.seg.mini{margin-top:8px}.seg.mini button{min-height:38px;padding:4px 14px;font-size:15px}
+.backbox{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--green2)}
+.backbox label{font-weight:600}
+.paper .snote{font-size:13px;line-height:1.45}
 .btn{border:0;border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer;font-weight:600;background:var(--green2);color:var(--ink)}
 .btn.pri{background:var(--green);color:#fff}
 .btn.acc{background:var(--orange);color:#fff}
@@ -294,15 +298,43 @@ function candidates(slot){
  const other=recsOn(D.date,D.id);const absent=new Set(other.map(r=>r.t));
  const booked=new Map();for(const r of other)for(const x of r.rows||[]){if(x.sub>=0&&ovl(span(x.time),iv))booked.set(x.sub,r)}
  for(const [k,x] of Object.entries(D.rows))if(+k!==slot&&x.on&&x.sub>=0&&ovl(span(times(t)[+k]),iv))booked.set(x.sub,{self:1});
+ for(const r of Object.values(RECS)){if(r.id===D.id)continue;for(const x of r.rows||[])if(x.back&&x.back.date===D.date&&ovl(span(x.back.time),iv))booked.set(r.t,{back:1})}
  const cnt=subCounts();const cls=(c?.cls||'').split(/[,\s]+/).filter(Boolean);const g=groupOf(c?.code);
  return TS.filter(x=>x.i!==D.t).map(x=>{
-  const p=profile(x);const busy=busyAt(x,day,iv);
-  const st=absent.has(x.i)?'ไม่อยู่ (ลา/ราชการ)':booked.has(x.i)?'สอนแทนคาบอื่นในเวลานี้แล้ว':busy?(busy.act?busy.subj:busy.subj+' '+busy.cls):'';
+  const p=profile(x);const busy=freedAt(x.i,D.date,iv,D.id)?null:busyAt(x,day,iv);
+  const st=absent.has(x.i)?'ไม่อยู่ (ลา/ราชการ)':booked.has(x.i)?(booked.get(x.i).back?'สอนคืนแลกคาบในเวลานี้':'สอนแทนคาบอื่นในเวลานี้แล้ว'):busy?(busy.act?busy.subj:busy.subj+' '+busy.cls):'';
   const knows=cls.some(k=>p.cl.has(k)),same=g&&p.g.has(g);
   const score=(knows?30:0)+(same?20:0)-load(x,day)*3-(cnt[x.i]||0)*2;
   return{x,free:!st,st,knows,same,ld:load(x,day),cnt:cnt[x.i]||0,score}
  }).sort((a,b)=>b.free-a.free||b.score-a.score)
 }
+
+/* ---------- period swap (แลกคาบ) ---------- */
+const MOS=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const WDS=['อา.','จ.','อ.','พ.','พฤ.','ศ.','ส.'];
+const addDays=(s,n)=>{const d=parseD(s);d.setDate(d.getDate()+n);return ymd(d)};
+const dShort=s=>{const d=parseD(s);return WDS[d.getDay()]+' '+d.getDate()+' '+MOS[d.getMonth()]};
+const dLong=s=>{const d=parseD(s);return 'วัน'+WD[d.getDay()]+'ที่ '+d.getDate()+' '+MO[d.getMonth()]+' '+(d.getFullYear()+543)};
+// what teacher i has promised elsewhere on a date: substitute periods and swap "teach back" periods
+function commits(i,date,exceptId){const out=[];for(const r of Object.values(RECS)){if(r.id===exceptId)continue;for(const x of r.rows||[]){if(r.date===date&&x.sub===i)out.push(span(x.time));if(x.back&&x.back.date===date&&r.t===i)out.push(span(x.back.time))}}return out}
+// teacher i's own class at that time is being taught by the swap partner, so i is free
+function freedAt(i,date,iv,exceptId){for(const r of Object.values(RECS)){if(r.id===exceptId)continue;for(const x of r.rows||[])if(x.back&&x.back.date===date&&x.sub===i&&ovl(span(x.back.time),iv))return true}return false}
+// periods of partner b that the requesting teacher can teach back (7 days before to 14 days after)
+function backOptions(k,b){
+ const A=T(D.t),B=T(b);if(!A||!B||!D.date)return[];const out=[];
+ for(let off=-7;off<=14;off++){if(!off)continue;const ds=addDays(D.date,off);const day=dayIdx(ds);if(day<0||day>4)continue;
+  if(recsOn(ds,D.id).some(r=>r.t===A.i||r.t===B.i))continue;
+  const cm=commits(A.i,ds,D.id);
+  const own=Object.entries(D.rows).filter(([kk,x])=>+kk!==k&&x.on&&x.mode==='swap'&&x.back&&x.back.date===ds).map(([kk,x])=>span(x.back.time));
+  times(B).forEach((tm,kk)=>{const c=cell(B.days[day]?.[kk]);if(!c||c.act)return;const iv=span(tm);
+   if(freedAt(B.i,ds,iv,D.id))return;
+   if(busyAt(A,day,iv)&&!freedAt(A.i,ds,iv,D.id))return;
+   if(cm.some(z=>ovl(z,iv))||own.some(z=>ovl(z,iv)))return;
+   out.push({date:ds,n:kk+1,time:tm,subj:c.subj,cls:c.cls,off})});
+ }
+ return out.sort((a,b)=>(a.off<0)-(b.off<0)||Math.abs(a.off)-Math.abs(b.off)||a.n-b.n);
+}
+const backKey=o=>o?o.date+'|'+o.n:'';
 
 /* ---------- render make view ---------- */
 function fillSelects(){const o=TS.map(t=>`<option value="${t.i}">${esc(t.name)}</option>`).join('');$('#fT').innerHTML=o;$('#ttT').innerHTML=o}
@@ -321,9 +353,23 @@ function renderMake(){
   const cs=candidates(k);const free=cs.filter(z=>z.free);
   h+=`<div class="per${r.on?'':' off'}"><div class="per-h"><input type="checkbox" data-on="${k}" ${r.on?'checked':''} aria-label="ต้องการสอนแทนคาบ ${k+1}"><span class="no">คาบ ${k+1}</span><span class="tm">${time} น.</span><span class="sj">${esc(c.subj)} <b>${esc(c.cls)}</b></span></div>`;
   if(r.on){
-   h+=`<div class="chips">`+free.slice(0,6).map(z=>`<button class="chip" data-k="${k}" data-s="${z.x.i}" aria-pressed="${r.sub===z.x.i}">${esc(z.x.name)}${z.knows?'<span class="tag">เคยสอนชั้นนี้</span>':z.same?'<span class="tag">กลุ่มสาระเดียวกัน</span>':''}<small>วันนี้สอน ${z.ld} คาบ · สอนแทนแล้ว ${z.cnt} คาบ</small></button>`).join('')+`</div>`;
+   const sw=r.mode==='swap';
+   h+=`<div class="seg mini" role="group" aria-label="รูปแบบของคาบ ${k+1}"><button data-mode="sub" data-k="${k}" aria-pressed="${!sw}">สอนแทน</button><button data-mode="swap" data-k="${k}" aria-pressed="${sw}">แลกคาบ</button></div>`;
+   const nb={};if(sw)for(const z of free)nb[z.x.i]=backOptions(k,z.x.i).length;
+   const top=sw?free.slice().sort((a,b)=>(nb[b.x.i]>0)-(nb[a.x.i]>0)):free;
+   h+=`<div class="chips">`+top.slice(0,6).map(z=>`<button class="chip" data-k="${k}" data-s="${z.x.i}" aria-pressed="${r.sub===z.x.i}">${esc(z.x.name)}${z.knows?'<span class="tag">เคยสอนชั้นนี้</span>':z.same?'<span class="tag">กลุ่มสาระเดียวกัน</span>':''}<small>${sw?(nb[z.x.i]?'มีคาบให้สอนคืน '+nb[z.x.i]+' คาบ':'ไม่มีคาบให้สอนคืน'):'วันนี้สอน '+z.ld+' คาบ · สอนแทนแล้ว '+z.cnt+' คาบ'}</small></button>`).join('')+`</div>`;
    h+=`<label for="sel${k}">${free.length?'ครูที่ว่างทั้งหมด '+free.length+' คน หรือเลือกเอง':'ไม่มีครูว่างในคาบนี้'}</label><select id="sel${k}" data-sel="${k}"><option value="-1">— ยังไม่เลือก —</option><optgroup label="ว่าง">${free.map(z=>`<option value="${z.x.i}" ${r.sub===z.x.i?'selected':''}>${esc(z.x.name)}</option>`).join('')}</optgroup><optgroup label="ไม่ว่าง">${cs.filter(z=>!z.free).map(z=>`<option value="${z.x.i}" ${r.sub===z.x.i?'selected':''}>${esc(z.x.name)} — ${esc(z.st)}</option>`).join('')}</optgroup></select>`;
    const pick=cs.find(z=>z.x.i===r.sub);if(pick&&!pick.free)h+=`<p class="warn">ครูที่เลือกไม่ว่างในคาบนี้: ${esc(pick.st)}</p>`;
+   if(sw){
+    if(r.sub<0)h+=`<p class="note">เลือกครูที่จะแลกคาบด้วย แล้วเลือกคาบของครูท่านนั้นที่ข้าพเจ้าจะสอนคืนให้</p>`;
+    else{const bo=backOptions(k,r.sub);const nm=esc(T(r.sub)?.name||'');
+     const opt=o=>`<option value="${backKey(o)}" ${backKey(o)===backKey(r.back)?'selected':''}>${dShort(o.date)} คาบ ${o.n} (${o.time}) ${esc(o.subj)} ${esc(o.cls)}</option>`;
+     const af=bo.filter(o=>o.off>0),bf=bo.filter(o=>o.off<0);
+     h+=`<div class="backbox"><label for="bk${k}">คาบที่ข้าพเจ้าจะสอนคืนให้ ${nm}</label><select id="bk${k}" data-back="${k}"><option value="">— เลือกคาบสอนคืน —</option>${af.length?`<optgroup label="หลังวันที่ขอแลก">${af.map(opt).join('')}</optgroup>`:''}${bf.length?`<optgroup label="ก่อนวันที่ขอแลก (สอนให้ไปแล้ว)">${bf.map(opt).join('')}</optgroup>`:''}</select>`;
+     if(!bo.length)h+=`<p class="warn">ไม่มีคาบของ ${nm} ที่ข้าพเจ้าว่างในช่วง ๑ สัปดาห์ก่อนถึง ๒ สัปดาห์หลัง ลองเลือกครูคนอื่น</p>`;
+     else if(r.back&&!bo.some(o=>backKey(o)===backKey(r.back)))h+=`<p class="warn">คาบสอนคืนที่เลือกไว้ (${dShort(r.back.date)} คาบ ${r.back.n}) ใช้ไม่ได้แล้ว กรุณาเลือกใหม่</p>`;
+     h+=`</div>`}
+   }
   }
   h+='</div>';
  });
@@ -335,8 +381,9 @@ function renderMake(){
 const th=s=>SET.thai?String(s).replace(/\d/g,d=>'๐๑๒๓๔๕๖๗๘๙'[d]):String(s);
 function memoData(){
  const t=T(D.t),day=dayIdx(D.date),d=parseD(D.date),m=parseD(D.memo);const tm=times(t);const rows=[];
- for(let k=0;k<8;k++){const r=D.rows[k];const c=day>=0&&day<5?cell(t.days[day]?.[k]):null;if(r&&r.on&&c&&!c.act)rows.push({n:k+1,subj:c.subj,cls:c.cls,sub:r.sub>=0?(T(r.sub)?.name||''):''});else rows.push({n:k+1,subj:'',cls:'',sub:''})}
- return{t,pos:SET.pos[t.i]||DEF_POS,rows,
+ for(let k=0;k<8;k++){const r=D.rows[k];const c=day>=0&&day<5?cell(t.days[day]?.[k]):null;if(r&&r.on&&c&&!c.act)rows.push({n:k+1,subj:c.subj,cls:c.cls,sub:r.sub>=0?(T(r.sub)?.name||''):'',swap:r.mode==='swap'&&r.sub>=0?(r.back||{}):null});else rows.push({n:k+1,subj:'',cls:'',sub:''})}
+ const swaps=rows.filter(x=>x.swap).map(x=>{const b=x.swap;const bd=b.date&&parseD(b.date);const when=bd?(bd<parseD(D.date)?'ข้าพเจ้าสอนให้แล้ววัน':'ข้าพเจ้าสอนคืนวัน')+WD[bd.getDay()]+' '+bd.getDate()+' '+MOS[bd.getMonth()]+' '+(bd.getFullYear()+543)+' คาบที่ '+b.n+' '+b.subj+(b.cls?' '+b.cls:''):'(ยังไม่ได้ระบุคาบสอนคืน)';return '*คาบที่ '+x.n+' แลกคาบกับ '+x.sub+' '+when})
+ return{t,pos:SET.pos[t.i]||DEF_POS,rows,swaps,
   memoDate:m?th(m.getDate()+' '+MO[m.getMonth()]+' '+(m.getFullYear()+543)):'',
   dayName:d?WD[d.getDay()]:'',dd:d?th(d.getDate()):'',mm:d?MO[d.getMonth()]:'',yy:d?th(d.getFullYear()+543):'',
   docNo:D.doc?th(D.doc):'',beYear:th((m||d||new Date()).getFullYear()+543),tracks:tm}
@@ -357,7 +404,8 @@ function renderPaper(){
  <div>ซึ่งข้าพเจ้ามีภาระการสอนตามตารางสอน และได้ประสานการสอนแทน ดังนี้</div>
  <div class="ln" style="font-weight:700"><span>มอบหมายการสอนแทนประจำวัน</span><span class="f">${esc(M.dayName)}</span><span>ที่</span><span class="f" style="flex:0 0 60px">${esc(M.dd)}</span><span>เดือน</span><span class="f">${esc(M.mm)}</span><span>พ.ศ.</span><span class="f" style="flex:0 0 70px">${esc(M.yy)}</span></div>
  <table><thead><tr><th style="width:76px">ชั่วโมงที่</th><th>วิชา</th><th style="width:90px">ชั้น</th><th style="width:180px">ครูที่สอนแทน</th><th style="width:140px">ลงชื่อครูที่สอนแทน</th></tr></thead><tbody>
- ${M.rows.map(r=>`<tr><td class="c">${th(r.n)}</td><td>${esc(r.subj)}</td><td class="c">${esc(th(r.cls))}</td><td>${esc(r.sub)}</td><td class="c">${esc(noPrefix(r.sub))}</td></tr>`).join('')}</tbody></table>
+ ${M.rows.map(r=>`<tr><td class="c">${th(r.n)}${r.swap?'*':''}</td><td>${esc(r.subj)}</td><td class="c">${esc(th(r.cls))}</td><td>${esc(r.sub)}</td><td class="c">${esc(noPrefix(r.sub))}</td></tr>`).join('')}</tbody></table>
+ ${M.swaps.map(t=>`<div class="wrapf snote" data-wrap="${esc(t)}"><div class="ln"><span>หมายเหตุ</span><span class="f l"></span></div></div>`).join('')}
  <div style="text-indent:72px">ซึ่งข้าพเจ้าได้ตรวจสอบแล้วว่าผู้ที่รับสอนแทนไม่มีงานสอนใดๆ และได้ประสานการจัดกิจกรรมการเรียนรู้ การมอบหมายภาระงาน (ใบงาน ใบกิจกรรม ฯลฯ) กับนักเรียน ต่อครูที่รับสอนแทนแล้ว</div>
  <div class="ind">จึงเรียนมาเพื่อโปรดพิจารณา</div>
  <div class="sig"><div class="ln"><span>ลงชื่อ</span><span class="f" style="text-align:center">${esc(noPrefix(M.t.name))}</span></div><div class="center">( ${esc(M.t.name)} )</div><div class="ln"><span>ตำแหน่ง</span><span class="f fit">${esc(M.pos)}</span></div></div>
@@ -453,7 +501,7 @@ async function exportAs(kind){
 const X=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const FONT='TH SarabunPSK';
 let LINE=330;
-const zw=t=>thWords(String(t).replace(/\s+/g,' ').trim()).join('\u200b').replace(/\u200b(\s)\u200b/g,'$1');
+const zw=t=>thWords(String(t).replace(/\s+/g,' ').trim()).join('​').replace(/​(\s)​/g,'$1').replace(/​(?=[.\/,)\-:\d๐-๙])|(?<=[.\/(\-:\d๐-๙])​/g,'');
 const SZ=28;
 function r(t,o={}){const pr=`<w:rPr><w:rFonts w:ascii="${FONT}" w:hAnsi="${FONT}" w:cs="${FONT}"/>${o.b?'<w:b/><w:bCs/>':''}<w:sz w:val="${o.sz||SZ}"/><w:szCs w:val="${o.sz||SZ}"/>${o.u?'<w:u w:val="dotted"/>':''}<w:lang w:bidi="th-TH"/></w:rPr>`;return `<w:r>${pr}<w:t xml:space="preserve">${X(th(t))}</w:t></w:r>`}
 const box1=on=>`<w:r><w:rPr><w:sz w:val="${SZ}"/><w:szCs w:val="${SZ}"/></w:rPr><w:sym w:font="Wingdings 2" w:char="${on?'F052':'F0A3'}"/></w:r>`;
@@ -464,11 +512,11 @@ function tc(w,content,o={}){return `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"
 async function buildDocx(){
  if(!window.JSZip)throw new Error('lib');
  const M=memoData();const ck=k=>box1(D.type===k);
- const longTxt=D.type==='gov'?(D.topic||'').length>60:(D.reason||'').length>45;LINE=longTxt?305:330;const dt=[[W,'right','dot']];
+ const longTxt=D.type==='gov'?(D.topic||'').length>60:(D.reason||'').length>45;LINE=Math.max(285,330-(longTxt?25:0)-(M.swaps.length?20+12*(M.swaps.length-1):0));const dt=[[W,'right','dot']];
  const cols=[900,2500,1000,2654,2300];
  const border=`<w:tblBorders>${['top','left','bottom','right','insideH','insideV'].map(s=>`<w:${s} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`).join('')}</w:tblBorders>`;
  const trow=(cells,b)=>`<w:tr><w:trPr><w:trHeight w:val="320" w:hRule="atLeast"/></w:trPr>${cells.map((c,i)=>tc(cols[i],p(r(c,{b,sz:26}),{jc:i===1||i===3?(b?'center':'left'):'center'}),{vc:1})).join('')}</w:tr>`;
- const table=`<w:tbl><w:tblPr><w:tblW w:w="${W}" w:type="dxa"/>${border}<w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${cols.map(c=>`<w:gridCol w:w="${c}"/>`).join('')}</w:tblGrid>${trow(['ชั่วโมงที่','วิชา','ชั้น','ครูที่สอนแทน','ลงชื่อครูที่สอนแทน'],1)}${M.rows.map(x=>trow([th(x.n),x.subj,th(x.cls),x.sub,noPrefix(x.sub)])).join('')}</w:tbl>`;
+ const table=`<w:tbl><w:tblPr><w:tblW w:w="${W}" w:type="dxa"/>${border}<w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${cols.map(c=>`<w:gridCol w:w="${c}"/>`).join('')}</w:tblGrid>${trow(['ชั่วโมงที่','วิชา','ชั้น','ครูที่สอนแทน','ลงชื่อครูที่สอนแทน'],1)}${M.rows.map(x=>trow([th(x.n)+(x.swap?'*':''),x.subj,th(x.cls),x.sub,noPrefix(x.sub)])).join('')}</w:tbl>`;
  const boxP=(inner)=>`<w:tbl><w:tblPr><w:tblW w:w="${W}" w:type="dxa"/>${border}<w:tblCellMar><w:left w:w="160" w:type="dxa"/><w:right w:w="160" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="${W}"/></w:tblGrid>${inner.map(x=>`<w:tr>${tc(W,x)}</w:tr>`).join('')}</w:tbl>`;
  const inW=W-320;
  const box=boxP([
@@ -490,6 +538,7 @@ async function buildDocx(){
   p(r('ซึ่งข้าพเจ้ามีภาระการสอนตามตารางสอน และได้ประสานการสอนแทน ดังนี้')),
   p(r('มอบหมายการสอนแทนประจำวัน ',{b:1})+r(' '+M.dayName+' ',{u:1,b:1})+r(' ที่ ',{b:1})+r(' '+M.dd+' ',{u:1,b:1})+r(' เดือน ',{b:1})+r(' '+M.mm+' ',{u:1,b:1})+r(' พ.ศ. ',{b:1})+r(' '+M.yy+' ',{u:1,b:1}),{before:60}),
   p('',{line:100}),table,
+  ...M.swaps.map(t=>p(r('หมายเหตุ ',{sz:26})+r(' '+zw(t)+' ',{u:1,sz:26})+tab,{tabs:dt})),
   p(r('ซึ่งข้าพเจ้าได้ตรวจสอบแล้วว่าผู้ที่รับสอนแทนไม่มีงานสอนใดๆ และได้ประสานการจัดกิจกรรมการเรียนรู้ การมอบหมายภาระงาน (ใบงาน ใบกิจกรรม ฯลฯ) กับนักเรียน ต่อครูที่รับสอนแทนแล้ว'),{ind:[0,1440],before:60,jc:'thaiDistribute'}),
   p(r('จึงเรียนมาเพื่อโปรดพิจารณา'),{ind:[0,1440]}),
   p(r('ลงชื่อ ')+r('  '+noPrefix(M.t.name)+'  ',{u:1})+tab,{tabs:[[W,'right','dot']],ind:[4200],before:80}),
@@ -515,8 +564,9 @@ function renderFree(){
  if(day<0||day>4){tb.innerHTML='<tr><td>วันที่เลือกเป็นวันหยุด</td></tr>';return}
  const B=TRACKS.B;const recs=recsOn(ds,null);const absent=new Set(recs.map(r=>r.t));
  const subs=[];for(const r of recs)for(const x of r.rows||[])if(x.sub>=0)subs.push({s:x.sub,iv:span(x.time),who:T(r.t)?.name||''});
+ const backs=[];for(const r of Object.values(RECS))for(const x of r.rows||[])if(x.back&&x.back.date===ds)backs.push({a:r.t,b:x.sub,iv:span(x.back.time)});
  const cnt=B.map(()=>0);
- const rows=TS.filter(t=>!q||t.name.includes(q)).map(t=>`<tr><td class="nm">${esc(t.name)}<small>${t.track==='A'?'ป.1–3':''}</small></td>${B.map((tm,k)=>{const iv=span(tm);if(absent.has(t.i))return '<td class="ab">ลา</td>';const sb=subs.find(z=>z.s===t.i&&ovl(z.iv,iv));if(sb)return `<td class="sb">สอนแทน<small>${esc(sb.who)}</small></td>`;const c=busyAt(t,day,iv);if(!c){cnt[k]++;return '<td class="free">ว่าง</td>'}return c.act?`<td class="act">${esc(c.subj)}</td>`:`<td>${esc(c.code||c.subj)}<small>${esc(c.cls)}</small></td>`}).join('')}</tr>`).join('');
+ const rows=TS.filter(t=>!q||t.name.includes(q)).map(t=>`<tr><td class="nm">${esc(t.name)}<small>${t.track==='A'?'ป.1–3':''}</small></td>${B.map((tm,k)=>{const iv=span(tm);if(absent.has(t.i))return '<td class="ab">ลา</td>';const sb=subs.find(z=>z.s===t.i&&ovl(z.iv,iv));if(sb)return `<td class="sb">สอนแทน<small>${esc(sb.who)}</small></td>`;const bk=backs.find(z=>z.a===t.i&&ovl(z.iv,iv));if(bk)return `<td class="sb">สอนคืน<small>แลกคาบ ${esc(T(bk.b)?.name||'')}</small></td>`;if(backs.some(z=>z.b===t.i&&ovl(z.iv,iv))){cnt[k]++;return '<td class="free">ว่าง<small>แลกคาบแล้ว</small></td>'}const c=busyAt(t,day,iv);if(!c){cnt[k]++;return '<td class="free">ว่าง</td>'}return c.act?`<td class="act">${esc(c.subj)}</td>`:`<td>${esc(c.code||c.subj)}<small>${esc(c.cls)}</small></td>`}).join('')}</tr>`).join('');
  tb.innerHTML=`<thead><tr><th>วัน${WD[day+1]}</th>${B.map((tm,k)=>`<th>คาบ ${k+1}<small style="display:block;font-weight:400">${tm}</small></th>`).join('')}</tr></thead><tbody>${rows}<tr><th>ครูว่าง</th>${cnt.map(c=>`<th>${c} คน</th>`).join('')}</tr></tbody>`;
 }
 
@@ -533,7 +583,7 @@ function writeTeacher(t){const o={name:t.name,track:t.track,days:{}};t.days.forE
 /* ---------- history ---------- */
 function renderHist(){
  const list=Object.values(RECS).sort((a,b)=>b.date.localeCompare(a.date)||(b.saved||0)-(a.saved||0));
- $('#recList').innerHTML=list.length?list.map(r=>{const d=parseD(r.date);return `<div class="rec"><div class="w"><b>${esc(T(r.t)?.name||r.tname)}</b> · ${esc(TYPES[r.type]||'')}<br><span class="note">วัน${WD[d.getDay()]} ${d.getDate()} ${MO[d.getMonth()]} ${d.getFullYear()+543} · ${(r.rows||[]).map(x=>'คาบ '+x.n+' → '+esc(T(x.sub)?.name||'ยังไม่ระบุ')).join(', ')}</span></div><button class="btn" data-open="${esc(r.id)}">เปิด</button><button class="btn danger" data-del="${esc(r.id)}">ลบ</button></div>`}).join(''):'<p class="note">ยังไม่มีรายการ เมื่อกด "บันทึกการจัดสอนแทน" รายการจะแสดงที่นี่ และระบบจะไม่เสนอครูคนเดิมซ้ำในเวลาเดียวกัน</p>';
+ $('#recList').innerHTML=list.length?list.map(r=>{const d=parseD(r.date);return `<div class="rec"><div class="w"><b>${esc(T(r.t)?.name||r.tname)}</b> · ${esc(TYPES[r.type]||'')}<br><span class="note">วัน${WD[d.getDay()]} ${d.getDate()} ${MO[d.getMonth()]} ${d.getFullYear()+543} · ${(r.rows||[]).map(x=>'คาบ '+x.n+(x.mode==='swap'?' ⇄ ':' → ')+esc(T(x.sub)?.name||'ยังไม่ระบุ')+(x.back?' (สอนคืน '+dShort(x.back.date)+' คาบ '+x.back.n+')':'')).join(', ')}</span></div><button class="btn" data-open="${esc(r.id)}">เปิด</button><button class="btn danger" data-del="${esc(r.id)}">ลบ</button></div>`}).join(''):'<p class="note">ยังไม่มีรายการ เมื่อกด "บันทึกการจัดสอนแทน" รายการจะแสดงที่นี่ และระบบจะไม่เสนอครูคนเดิมซ้ำในเวลาเดียวกัน</p>';
  const c=subCounts();const arr=TS.map(t=>[t.name,c[t.i]||0]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);const mx=Math.max(1,...arr.map(x=>x[1]));
  $('#stats').innerHTML=arr.length?arr.map(([n,v])=>`<div class="stat"><span class="nm">${esc(n)}</span><span class="b" style="width:${v/mx*50}%"></span><span>${v}</span></div>`).join(''):'<p class="note">ยังไม่มีข้อมูล</p>';
 }
@@ -569,15 +619,17 @@ $('#fDate').onchange=e=>{D.date=e.target.value;D.rows={};renderMake()};
 $('#fMemo').onchange=e=>{D.memo=e.target.value;renderPaper();ls.set('draft',D)};
 [['#fReason','reason'],['#fOrder','order'],['#fTopic','topic'],['#fDoc','doc'],['#fComment','comment']].forEach(([s,k])=>$(s).oninput=e=>{D[k]=e.target.value;renderPaper();ls.set('draft',D)});
 $('#fType').onclick=e=>{const b=e.target.closest('button');if(!b)return;D.type=b.dataset.k;renderMake()};
-$('#periods').onclick=e=>{const c=e.target.closest('.chip');if(c){const k=+c.dataset.k,s=+c.dataset.s;D.rows[k].sub=D.rows[k].sub===s?-1:s;renderMake()}};
-$('#periods').onchange=e=>{const t=e.target;if(t.dataset.on!==undefined){D.rows[t.dataset.on].on=t.checked;renderMake()}if(t.dataset.sel!==undefined){D.rows[t.dataset.sel].sub=+t.value;renderMake()}};
+$('#periods').onclick=e=>{const m=e.target.closest('[data-mode]');if(m){const r=D.rows[+m.dataset.k];r.mode=m.dataset.mode;if(r.mode!=='swap')r.back=null;renderMake();return}
+ const c=e.target.closest('.chip');if(c){const k=+c.dataset.k,s=+c.dataset.s;D.rows[k].sub=D.rows[k].sub===s?-1:s;D.rows[k].back=null;renderMake()}};
+$('#periods').onchange=e=>{const t=e.target;if(t.dataset.on!==undefined){D.rows[t.dataset.on].on=t.checked;renderMake()}if(t.dataset.sel!==undefined){D.rows[t.dataset.sel].sub=+t.value;D.rows[t.dataset.sel].back=null;renderMake()}
+ if(t.dataset.back!==undefined){const k=+t.dataset.back,r=D.rows[k];r.back=t.value?(backOptions(k,r.sub).find(o=>backKey(o)===t.value)||null):null;if(r.back)delete r.back.off;renderMake()}};
 $('#bSave').onclick=()=>{
  const t=T(D.t),day=dayIdx(D.date);if(day<0||day>4){toast('วันที่เลือกไม่ใช่วันเรียน');return}
- const tm=times(t);const rows=Object.entries(D.rows).filter(([k,x])=>x.on&&cell(t.days[day][+k])&&!cell(t.days[day][+k]).act).map(([k,x])=>{const c=cell(t.days[day][+k]);return{n:+k+1,time:tm[+k],subj:c.subj,cls:c.cls,sub:x.sub}});
+ const tm=times(t);const rows=Object.entries(D.rows).filter(([k,x])=>x.on&&cell(t.days[day][+k])&&!cell(t.days[day][+k]).act).map(([k,x])=>{const c=cell(t.days[day][+k]);return Object.assign({n:+k+1,time:tm[+k],subj:c.subj,cls:c.cls,sub:x.sub},x.mode==='swap'?{mode:'swap',back:x.sub>=0&&x.back?x.back:null}:{})});
  if(!rows.length){toast('ยังไม่มีคาบที่ต้องสอนแทน');return}
  const id=D.id||('r'+Date.now().toString(36));D.id=id;
  persist('rec',id,{id,t:D.t,tname:t.name,date:D.date,memo:D.memo,type:D.type,reason:D.reason,order:D.order,topic:D.topic,doc:D.doc,comment:D.comment,rows,saved:Date.now()});
- const miss=rows.filter(x=>x.sub<0).length;$('#saveNote').textContent=miss?'บันทึกแล้ว ยังไม่ได้เลือกครู '+miss+' คาบ':'บันทึกแล้ว';toast('บันทึกการจัดสอนแทนแล้ว');renderMake();
+ const miss=rows.filter(x=>x.sub<0).length,nob=rows.filter(x=>x.mode==='swap'&&x.sub>=0&&!x.back).length;$('#saveNote').textContent='บันทึกแล้ว'+(miss?' ยังไม่ได้เลือกครู '+miss+' คาบ':'')+(nob?' ยังไม่ได้เลือกคาบสอนคืน '+nob+' คาบ':'');toast('บันทึกการจัดสอนแทนแล้ว');renderMake();
 };
 $('#bNew').onclick=()=>{D=newDraft();D.t=+$('#fT').value;$('#saveNote').textContent='';renderMake()};
 $$('.pv-tools button').forEach(b=>b.onclick=()=>exportAs(b.dataset.x));
@@ -592,7 +644,7 @@ $('#ttReset').onclick=()=>{const i=+$('#ttT').value;if(!SEED[i]){toast('คร�
 $('#ttAdd').onclick=()=>{const i=Math.max(...TS.map(t=>t.i))+1;const t={i,name:'ครูใหม่ '+(i+1),track:'B',days:[0,1,2,3,4].map(()=>Array(8).fill(''))};writeTeacher(t);fillSelects();$('#ttT').value=i;renderTT();$('#ttName').focus();$('#ttName').select();toast('เพิ่มครูแล้ว พิมพ์ชื่อในช่องชื่อครู')};
 $('#ttName').onchange=e=>{const t=T(+$('#ttT').value);const v=e.target.value.trim();if(!v)return;t.name=v;writeTeacher(t);fillSelects();$('#ttT').value=t.i;toast('เปลี่ยนชื่อแล้ว')};
 $('#recList').onclick=e=>{const o=e.target.closest('[data-open]'),d=e.target.closest('[data-del]');
- if(o){const r=RECS[o.dataset.open];D={id:r.id,t:r.t,date:r.date,memo:r.memo||r.date,type:r.type,reason:r.reason||'',order:r.order||'',topic:r.topic||'',doc:r.doc||'',comment:r.comment||'',rows:{}};const tm=times(T(r.t));for(const x of r.rows)D.rows[x.n-1]={on:true,sub:x.sub};const day=dayIdx(r.date);T(r.t).days[day].forEach((c,k)=>{if(!D.rows[k])D.rows[k]={on:false,sub:-1}});show('make')}
+ if(o){const r=RECS[o.dataset.open];D={id:r.id,t:r.t,date:r.date,memo:r.memo||r.date,type:r.type,reason:r.reason||'',order:r.order||'',topic:r.topic||'',doc:r.doc||'',comment:r.comment||'',rows:{}};const tm=times(T(r.t));for(const x of r.rows)D.rows[x.n-1]={on:true,sub:x.sub,mode:x.mode||'sub',back:x.back||null};const day=dayIdx(r.date);T(r.t).days[day].forEach((c,k)=>{if(!D.rows[k])D.rows[k]={on:false,sub:-1}});show('make')}
  if(d){if(d.dataset.sure){persist('rec',d.dataset.del,null);if(D.id===d.dataset.del)D.id=null;renderHist();toast('ลบรายการแล้ว')}else{d.dataset.sure=1;d.textContent='กดอีกครั้งเพื่อยืนยัน'}}};
 function loadSet(){$('#sSchool').value=SET.school;$('#sDir').value=SET.dir;$('#sHead').value=SET.head;$('#sHeadPos').value=SET.headPos;$('#sBoss').value=SET.boss;$('#sBossPos').value=SET.bossPos;$('#sThai').checked=SET.thai}
 $('#sSave').onclick=()=>{SET.school=$('#sSchool').value;SET.dir=$('#sDir').value;SET.head=$('#sHead').value;SET.headPos=$('#sHeadPos').value;SET.boss=$('#sBoss').value;SET.bossPos=$('#sBossPos').value;SET.thai=$('#sThai').checked;persist('set');toast('บันทึกการตั้งค่าแล้ว')};
