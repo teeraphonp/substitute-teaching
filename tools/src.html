@@ -404,11 +404,11 @@ function renderPaper(){
  <div>ซึ่งข้าพเจ้ามีภาระการสอนตามตารางสอน และได้ประสานการสอนแทน ดังนี้</div>
  <div class="ln" style="font-weight:700"><span>มอบหมายการสอนแทนประจำวัน</span><span class="f">${esc(M.dayName)}</span><span>ที่</span><span class="f" style="flex:0 0 60px">${esc(M.dd)}</span><span>เดือน</span><span class="f">${esc(M.mm)}</span><span>พ.ศ.</span><span class="f" style="flex:0 0 70px">${esc(M.yy)}</span></div>
  <table><thead><tr><th style="width:76px">ชั่วโมงที่</th><th>วิชา</th><th style="width:90px">ชั้น</th><th style="width:180px">ครูที่สอนแทน</th><th style="width:140px">ลงชื่อครูที่สอนแทน</th></tr></thead><tbody>
- ${M.rows.map(r=>`<tr><td class="c">${th(r.n)}${r.swap?'*':''}</td><td>${esc(r.subj)}</td><td class="c">${esc(th(r.cls))}</td><td>${esc(r.sub)}</td><td class="c">${esc(noPrefix(r.sub))}</td></tr>`).join('')}</tbody></table>
+ ${M.rows.map(r=>`<tr><td class="c">${th(r.n)}${r.swap?'*':''}</td><td>${esc(r.subj)}</td><td class="c">${esc(th(r.cls))}</td><td>${esc(r.sub)}</td><td></td></tr>`).join('')}</tbody></table>
  ${M.swaps.map(t=>`<div class="wrapf snote" data-wrap="${esc(t)}"><div class="ln"><span>หมายเหตุ</span><span class="f l"></span></div></div>`).join('')}
  <div style="text-indent:72px">ซึ่งข้าพเจ้าได้ตรวจสอบแล้วว่าผู้ที่รับสอนแทนไม่มีงานสอนใดๆ และได้ประสานการจัดกิจกรรมการเรียนรู้ การมอบหมายภาระงาน (ใบงาน ใบกิจกรรม ฯลฯ) กับนักเรียน ต่อครูที่รับสอนแทนแล้ว</div>
  <div class="ind">จึงเรียนมาเพื่อโปรดพิจารณา</div>
- <div class="sig"><div class="ln"><span>ลงชื่อ</span><span class="f" style="text-align:center">${esc(noPrefix(M.t.name))}</span></div><div class="center">( ${esc(M.t.name)} )</div><div class="ln"><span>ตำแหน่ง</span><span class="f fit">${esc(M.pos)}</span></div></div>
+ <div class="sig"><div class="ln"><span>ลงชื่อ</span><span class="f"></span></div><div class="center">( ${esc(M.t.name)} )</div><div class="ln"><span>ตำแหน่ง</span><span class="f fit">${esc(M.pos)}</span></div></div>
  <div class="box"><div>ความคิดเห็น</div><div class="ln"><span class="f l" style="padding-left:70px">${esc(D.comment)}</span></div><div class="ln"><span class="f"></span></div>
   <div class="center" style="margin-top:6px">ลงชื่อ ......................................................... หัวหน้ากลุ่มบริหารงานวิชาการ</div><div class="center">( ${esc(SET.head)} )</div><div class="center">ตำแหน่ง ${esc(SET.headPos)}</div></div>
  <div class="box"><div>เสนอพิจารณา &nbsp;<span class="cb"></span>อนุญาต &nbsp;<span class="cb"></span>ไม่อนุญาต</div><div class="center" style="margin-top:10px">ลงชื่อ .........................................................</div><div class="center">( ${esc(SET.boss)} )</div><div class="center">ตำแหน่ง ${esc(SET.bossPos)}</div></div>`;
@@ -516,7 +516,7 @@ async function buildDocx(){
  const cols=[900,2500,1000,2654,2300];
  const border=`<w:tblBorders>${['top','left','bottom','right','insideH','insideV'].map(s=>`<w:${s} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`).join('')}</w:tblBorders>`;
  const trow=(cells,b)=>`<w:tr><w:trPr><w:trHeight w:val="320" w:hRule="atLeast"/></w:trPr>${cells.map((c,i)=>tc(cols[i],p(r(c,{b,sz:26}),{jc:i===1||i===3?(b?'center':'left'):'center'}),{vc:1})).join('')}</w:tr>`;
- const table=`<w:tbl><w:tblPr><w:tblW w:w="${W}" w:type="dxa"/>${border}<w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${cols.map(c=>`<w:gridCol w:w="${c}"/>`).join('')}</w:tblGrid>${trow(['ชั่วโมงที่','วิชา','ชั้น','ครูที่สอนแทน','ลงชื่อครูที่สอนแทน'],1)}${M.rows.map(x=>trow([th(x.n)+(x.swap?'*':''),x.subj,th(x.cls),x.sub,noPrefix(x.sub)])).join('')}</w:tbl>`;
+ const table=`<w:tbl><w:tblPr><w:tblW w:w="${W}" w:type="dxa"/>${border}<w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${cols.map(c=>`<w:gridCol w:w="${c}"/>`).join('')}</w:tblGrid>${trow(['ชั่วโมงที่','วิชา','ชั้น','ครูที่สอนแทน','ลงชื่อครูที่สอนแทน'],1)}${M.rows.map(x=>trow([th(x.n)+(x.swap?'*':''),x.subj,th(x.cls),x.sub,''])).join('')}</w:tbl>`;
  const boxP=(inner)=>`<w:tbl><w:tblPr><w:tblW w:w="${W}" w:type="dxa"/>${border}<w:tblCellMar><w:left w:w="160" w:type="dxa"/><w:right w:w="160" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="${W}"/></w:tblGrid>${inner.map(x=>`<w:tr>${tc(W,x)}</w:tr>`).join('')}</w:tbl>`;
  const inW=W-320;
  const box=boxP([
@@ -541,7 +541,7 @@ async function buildDocx(){
   ...M.swaps.map(t=>p(r('หมายเหตุ ',{sz:26})+r(' '+zw(t)+' ',{u:1,sz:26})+tab,{tabs:dt})),
   p(r('ซึ่งข้าพเจ้าได้ตรวจสอบแล้วว่าผู้ที่รับสอนแทนไม่มีงานสอนใดๆ และได้ประสานการจัดกิจกรรมการเรียนรู้ การมอบหมายภาระงาน (ใบงาน ใบกิจกรรม ฯลฯ) กับนักเรียน ต่อครูที่รับสอนแทนแล้ว'),{ind:[0,1440],before:60,jc:'thaiDistribute'}),
   p(r('จึงเรียนมาเพื่อโปรดพิจารณา'),{ind:[0,1440]}),
-  p(r('ลงชื่อ ')+r('  '+noPrefix(M.t.name)+'  ',{u:1})+tab,{tabs:[[W,'right','dot']],ind:[4200],before:80}),
+  p(r('ลงชื่อ ')+tab,{tabs:[[W,'right','dot']],ind:[4200],before:80}),
   p(r('( '+M.t.name+' )'),{ind:[4200],jc:'center'}),
   p(r('ตำแหน่ง ')+r(' '+M.pos+' ',{u:1,sz:M.pos.length>30?26:SZ})+tab,{tabs:[[W,'right','dot']],ind:[M.pos.length>30?2800:4200]}),
   box
