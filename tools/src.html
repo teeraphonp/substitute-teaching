@@ -50,6 +50,23 @@ input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-vis
 .backbox{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--green2)}
 .backbox label{font-weight:600}
 .paper .snote{font-size:13px;line-height:1.45}
+.paper td.sgc{overflow:visible;padding:0 2px}.paper td.sgc img{display:block;max-height:26px;max-width:132px;margin:-1px auto}
+.chk{background-color:#fff;background-image:linear-gradient(45deg,#e8ece9 25%,transparent 25%,transparent 75%,#e8ece9 75%),linear-gradient(45deg,#e8ece9 25%,transparent 25%,transparent 75%,#e8ece9 75%);background-size:16px 16px;background-position:0 0,8px 8px}
+.sigprev{display:flex;align-items:center;justify-content:center;min-height:90px;border:1px dashed var(--line);border-radius:10px;margin-top:8px;padding:6px}
+.sigprev img{max-height:90px;max-width:100%}
+.siglist{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
+.siglist button{border:1px solid var(--line);border-radius:10px;padding:6px;cursor:pointer;text-align:center;font-size:13px;color:#17201b}
+.siglist img{display:block;height:40px;max-width:100%;margin:0 auto 4px;object-fit:contain}
+.stwrap{position:relative;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+#stCanvas{display:block;width:100%;height:auto;cursor:crosshair}
+.stempty{padding:40px 16px;text-align:center;color:var(--mute)}
+.stedit{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end;padding:12px 14px;margin-bottom:10px}.stedit input[type=range]{width:200px}
+.nudge{display:flex;gap:4px;flex-wrap:wrap}
+.nudge button{min-height:44px;min-width:48px;padding:6px 10px}
+.stchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.stchips button{border:1px solid var(--line);border-radius:10px;padding:4px 8px;cursor:pointer;color:#17201b;min-height:52px}
+.stchips button[aria-pressed=true]{outline:3px solid var(--green);outline-offset:1px}
+.stchips img{display:block;height:34px;max-width:120px;object-fit:contain}
 .btn{border:0;border-radius:10px;padding:10px 16px;min-height:44px;cursor:pointer;font-weight:600;background:var(--green2);color:var(--ink)}
 .btn.pri{background:var(--green);color:#fff}
 .btn.acc{background:var(--orange);color:#fff}
@@ -143,6 +160,7 @@ table.t td.nm{white-space:nowrap;font-weight:600}
     <button role="tab" data-v="free" aria-selected="false">ครูว่างรายวัน</button>
     <button role="tab" data-v="tt" aria-selected="false">ตารางสอนครู</button>
     <button role="tab" data-v="hist" aria-selected="false">ประวัติการสอนแทน</button>
+    <button role="tab" data-v="stamp" aria-selected="false">แทรกลายเซ็น</button>
     <button role="tab" data-v="set" aria-selected="false">ตั้งค่า</button>
   </nav>
 </header>
@@ -177,6 +195,7 @@ table.t td.nm{white-space:nowrap;font-weight:600}
    <div class="card">
     <h2><span class="step">4</span>ความคิดเห็นหัวหน้าวิชาการ</h2>
     <input type="text" id="fComment" aria-label="ความคิดเห็น">
+    <label style="margin-top:12px"><input type="checkbox" id="fAutoSig" style="width:20px;height:20px;vertical-align:-4px"> วางลายเซ็นครูที่สอนแทนจากภาพลายเซ็นที่บันทึกไว้ <span class="note" id="autoSigNote"></span></label>
     <div class="bar" style="margin-top:12px"><button class="btn pri" id="bSave">บันทึกการจัดสอนแทน</button><button class="btn ghost" id="bNew">เริ่มใบใหม่</button><span class="note" id="saveNote"></span></div>
    </div>
   </div>
@@ -220,7 +239,41 @@ table.t td.nm{white-space:nowrap;font-weight:600}
  </div>
 </section>
 
+<section class="view" id="v-stamp">
+ <div class="grid">
+  <div>
+   <div class="card">
+    <h2><span class="step">1</span>อัปโหลดภาพบันทึกข้อความ</h2>
+    <p class="note">ใช้กับบันทึกข้อความจัดสอนแทนที่ได้รับจากฝ่ายวิชาการเป็นไฟล์ภาพ (JPG, PNG หรือภาพถ่ายจากโทรศัพท์) ภาพจะอยู่ในเครื่องนี้เท่านั้น ไม่ถูกบันทึกขึ้นระบบ</p>
+    <input type="file" id="stFile" accept="image/*">
+   </div>
+   <div class="card">
+    <h2><span class="step">2</span>เลือกลายเซ็น</h2>
+    <p class="note">แตะลายเซ็นที่ต้องการ แล้วแตะบนภาพตรงช่องลงชื่อเพื่อวาง ลากเพื่อย้าย ปรับขนาดด้วยแถบเลื่อน</p>
+    <div class="stchips" id="stSigs"></div>
+    <label for="stOne">หรือใช้ภาพลายเซ็นครั้งเดียว (ไม่บันทึก)</label><input type="file" id="stOne" accept="image/*">
+   </div>
+  </div>
+  <div class="pv-wrap">
+   <div class="bar st-tools" style="margin-bottom:10px"><button class="btn acc" data-sx="pdf">ส่งออก PDF</button><button class="btn acc" data-sx="png">ส่งออกภาพ PNG</button><button class="btn ghost" data-sx="jpg">ภาพ JPG</button><button class="btn ghost" id="stClear">ล้างลายเซ็นทั้งหมด</button></div>
+   <div class="card stedit" id="stEdit" hidden><div><label for="stSize" style="margin-top:0">ขนาดลายเซ็นที่เลือก</label><input type="range" id="stSize" min="4" max="45" step="0.5"></div><div class="nudge" aria-label="เลื่อนทีละนิด"><button class="btn ghost" data-nd="-1,0" aria-label="ซ้าย">←</button><button class="btn ghost" data-nd="0,-1" aria-label="ขึ้น">↑</button><button class="btn ghost" data-nd="0,1" aria-label="ลง">↓</button><button class="btn ghost" data-nd="1,0" aria-label="ขวา">→</button><button class="btn danger" id="stDel">ลบ</button></div></div>
+   <div class="stwrap"><div class="stempty" id="stEmpty">ยังไม่มีภาพ อัปโหลดภาพบันทึกข้อความในขั้นที่ 1</div><canvas id="stCanvas" hidden aria-label="ภาพบันทึกข้อความ แตะเพื่อวางลายเซ็น"></canvas></div>
+  </div>
+ </div>
+</section>
+
 <section class="view" id="v-set">
+ <div class="card">
+  <h2>ลายเซ็นครู (ภาพสแกน)</h2>
+  <p class="note">ถ่ายรูปหรือสแกนลายเซ็นบนกระดาษขาว ระบบจะตัดพื้นขาวออกให้อัตโนมัติ ใช้วางในช่อง “ลงชื่อครูที่สอนแทน” และในเมนูแทรกลายเซ็น ควรใช้ลายเซ็นของครูที่ยินยอมเท่านั้น ลายเซ็นจะเก็บในระบบกลางที่ทุกคนที่เปิดหน้านี้ได้มองเห็น</p>
+  <div class="row2">
+   <div><label for="sgT">ครู</label><select id="sgT"></select></div>
+   <div><label for="sgFile">ภาพลายเซ็น</label><input type="file" id="sgFile" accept="image/*"></div>
+  </div>
+  <div class="sigprev chk" id="sgPrev"><span class="note">ยังไม่มีลายเซ็นของครูท่านนี้</span></div>
+  <div class="bar" style="margin-top:10px"><button class="btn danger" id="sgDel">ลบลายเซ็นของครูท่านนี้</button><span class="note" id="sgCount"></span></div>
+  <div class="siglist" id="sgList"></div>
+ </div>
  <div class="card">
   <h2>ข้อมูลในแบบฟอร์ม</h2>
   <div class="row2">
@@ -256,7 +309,7 @@ const MO=['มกราคม','กุมภาพันธ์','มีนาค
 const TYPES={sick:'ลาป่วย',personal:'ลากิจ',out:'ออกนอกบริเวณโรงเรียน',gov:'ไปราชการ'};
 const DEF_POS='ครูโรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)';
 const SEED=JSON.parse(document.getElementById('seed').textContent);
-const DEF_SET={school:'โรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',dir:'ผู้อำนวยการโรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',head:'นางสาวนฤมล  ถนอมพงษ์',headPos:'ครูโรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',boss:'นางสาวธิดา  เมฆวะทัต',bossPos:'ผู้อำนวยการโรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',thai:true,logo:'',pos:{}};
+const DEF_SET={autoSig:true,school:'โรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',dir:'ผู้อำนวยการโรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',head:'นางสาวนฤมล  ถนอมพงษ์',headPos:'ครูโรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',boss:'นางสาวธิดา  เมฆวะทัต',bossPos:'ผู้อำนวยการโรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',thai:true,logo:'',pos:{}};
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -274,6 +327,7 @@ let RECS=ls.get('recs',{});       // records keyed by id
 const migSet=o=>{if(/ธีรพล/.test(o.head||''))o.head=DEF_SET.head;return o};
 let SET=migSet(Object.assign({},DEF_SET,ls.get('set',{})));
 let DB=null;
+let SIGS=ls.get('sigs',{});      // scanned signatures keyed by teacher index: {img,w,h}
 function teachers(){const n=Math.max(SEED.length,...Object.keys(OV).map(k=>+k+1));const out=[];for(let i=0;i<n;i++){const o=OV[i];const s=SEED[i];const t=o&&o.days?{name:o.name,track:o.track,days:[0,1,2,3,4].map(d=>(o.days['d'+d]||[]).slice())}:s&&{name:s.name,track:s.track,days:s.days.map(d=>d.slice())};if(t&&!(o&&o.removed))out.push(Object.assign({i},t))}return out}
 let TS=teachers();
 const T=i=>TS.find(t=>t.i===i);
@@ -337,10 +391,10 @@ function backOptions(k,b){
 const backKey=o=>o?o.date+'|'+o.n:'';
 
 /* ---------- render make view ---------- */
-function fillSelects(){const o=TS.map(t=>`<option value="${t.i}">${esc(t.name)}</option>`).join('');$('#fT').innerHTML=o;$('#ttT').innerHTML=o}
+function fillSelects(){const o=TS.map(t=>`<option value="${t.i}">${esc(t.name)}</option>`).join('');$('#fT').innerHTML=o;$('#ttT').innerHTML=o;const v=$('#sgT').value;$('#sgT').innerHTML=o;if(v)$('#sgT').value=v}
 function renderMake(){
  const t=T(D.t)||TS[0];D.t=t.i;
- $('#fT').value=t.i;$('#fPos').value=SET.pos[t.i]||DEF_POS;$('#fDate').value=D.date;$('#fMemo').value=D.memo;$('#fReason').value=D.reason;$('#fOrder').value=D.order;$('#fTopic').value=D.topic;$('#fDoc').value=D.doc;$('#fComment').value=D.comment;
+ $('#fT').value=t.i;$('#fPos').value=SET.pos[t.i]||DEF_POS;$('#fDate').value=D.date;$('#fMemo').value=D.memo;$('#fReason').value=D.reason;$('#fOrder').value=D.order;$('#fTopic').value=D.topic;$('#fDoc').value=D.doc;$('#fComment').value=D.comment;$('#fAutoSig').checked=SET.autoSig!==false;{const n=Object.keys(SIGS).length;$('#autoSigNote').textContent=n?'(มีลายเซ็นในระบบ '+n+' คน)':'(ยังไม่มีลายเซ็นในระบบ เพิ่มได้ที่เมนูตั้งค่า)'}
  $$('#fType button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===D.type));
  $('#reasonBox').style.display=D.type==='gov'?'none':'';$('#govBox').style.display=D.type==='gov'?'':'none';
  const day=dayIdx(D.date);const box=$('#periods');
@@ -381,7 +435,7 @@ function renderMake(){
 const th=s=>SET.thai?String(s).replace(/\d/g,d=>'๐๑๒๓๔๕๖๗๘๙'[d]):String(s);
 function memoData(){
  const t=T(D.t),day=dayIdx(D.date),d=parseD(D.date),m=parseD(D.memo);const tm=times(t);const rows=[];
- for(let k=0;k<8;k++){const r=D.rows[k];const c=day>=0&&day<5?cell(t.days[day]?.[k]):null;if(r&&r.on&&c&&!c.act)rows.push({n:k+1,subj:c.subj,cls:c.cls,sub:r.sub>=0?(T(r.sub)?.name||''):'',swap:r.mode==='swap'&&r.sub>=0?(r.back||{}):null});else rows.push({n:k+1,subj:'',cls:'',sub:''})}
+ for(let k=0;k<8;k++){const r=D.rows[k];const c=day>=0&&day<5?cell(t.days[day]?.[k]):null;if(r&&r.on&&c&&!c.act)rows.push({n:k+1,subj:c.subj,cls:c.cls,si:r.sub,sub:r.sub>=0?(T(r.sub)?.name||''):'',swap:r.mode==='swap'&&r.sub>=0?(r.back||{}):null});else rows.push({n:k+1,subj:'',cls:'',sub:''})}
  const swaps=rows.filter(x=>x.swap).map(x=>{const b=x.swap;const bd=b.date&&parseD(b.date);const when=bd?(bd<parseD(D.date)?'ข้าพเจ้าสอนให้แล้ววัน':'ข้าพเจ้าสอนคืนวัน')+WD[bd.getDay()]+' '+bd.getDate()+' '+MOS[bd.getMonth()]+' '+(bd.getFullYear()+543)+' คาบที่ '+b.n+' '+b.subj+(b.cls?' '+b.cls:''):'(ยังไม่ได้ระบุคาบสอนคืน)';return '*คาบที่ '+x.n+' แลกคาบกับ '+x.sub+' '+when})
  return{t,pos:SET.pos[t.i]||DEF_POS,rows,swaps,
   memoDate:m?th(m.getDate()+' '+MO[m.getMonth()]+' '+(m.getFullYear()+543)):'',
@@ -404,7 +458,7 @@ function renderPaper(){
  <div>ซึ่งข้าพเจ้ามีภาระการสอนตามตารางสอน และได้ประสานการสอนแทน ดังนี้</div>
  <div class="ln" style="font-weight:700"><span>มอบหมายการสอนแทนประจำวัน</span><span class="f">${esc(M.dayName)}</span><span>ที่</span><span class="f" style="flex:0 0 60px">${esc(M.dd)}</span><span>เดือน</span><span class="f">${esc(M.mm)}</span><span>พ.ศ.</span><span class="f" style="flex:0 0 70px">${esc(M.yy)}</span></div>
  <table><thead><tr><th style="width:76px">ชั่วโมงที่</th><th>วิชา</th><th style="width:90px">ชั้น</th><th style="width:180px">ครูที่สอนแทน</th><th style="width:140px">ลงชื่อครูที่สอนแทน</th></tr></thead><tbody>
- ${M.rows.map(r=>`<tr><td class="c">${th(r.n)}${r.swap?'*':''}</td><td>${esc(r.subj)}</td><td class="c">${esc(th(r.cls))}</td><td>${esc(r.sub)}</td><td></td></tr>`).join('')}</tbody></table>
+ ${M.rows.map(r=>`<tr><td class="c">${th(r.n)}${r.swap?'*':''}</td><td>${esc(r.subj)}</td><td class="c">${esc(th(r.cls))}</td><td>${esc(r.sub)}</td>${sigOf(r.si)?`<td class="sgc"><img src="${sigOf(r.si).img}" alt="ลายเซ็น ${esc(r.sub)}"></td>`:'<td></td>'}</tr>`).join('')}</tbody></table>
  ${M.swaps.map(t=>`<div class="wrapf snote" data-wrap="${esc(t)}"><div class="ln"><span>หมายเหตุ</span><span class="f l"></span></div></div>`).join('')}
  <div style="text-indent:72px">ซึ่งข้าพเจ้าได้ตรวจสอบแล้วว่าผู้ที่รับสอนแทนไม่มีงานสอนใดๆ และได้ประสานการจัดกิจกรรมการเรียนรู้ การมอบหมายภาระงาน (ใบงาน ใบกิจกรรม ฯลฯ) กับนักเรียน ต่อครูที่รับสอนแทนแล้ว</div>
  <div class="ind">จึงเรียนมาเพื่อโปรดพิจารณา</div>
@@ -515,8 +569,10 @@ async function buildDocx(){
  const longTxt=D.type==='gov'?(D.topic||'').length>60:(D.reason||'').length>45;LINE=Math.max(285,330-(longTxt?25:0)-(M.swaps.length?20+12*(M.swaps.length-1):0));const dt=[[W,'right','dot']];
  const cols=[900,2500,1000,2654,2300];
  const border=`<w:tblBorders>${['top','left','bottom','right','insideH','insideV'].map(s=>`<w:${s} w:val="single" w:sz="4" w:space="0" w:color="000000"/>`).join('')}</w:tblBorders>`;
- const trow=(cells,b)=>`<w:tr><w:trPr><w:trHeight w:val="320" w:hRule="atLeast"/></w:trPr>${cells.map((c,i)=>tc(cols[i],p(r(c,{b,sz:26}),{jc:i===1||i===3?(b?'center':'left'):'center'}),{vc:1})).join('')}</w:tr>`;
- const table=`<w:tbl><w:tblPr><w:tblW w:w="${W}" w:type="dxa"/>${border}<w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${cols.map(c=>`<w:gridCol w:w="${c}"/>`).join('')}</w:tblGrid>${trow(['ชั่วโมงที่','วิชา','ชั้น','ครูที่สอนแทน','ลงชื่อครูที่สอนแทน'],1)}${M.rows.map(x=>trow([th(x.n)+(x.swap?'*':''),x.subj,th(x.cls),x.sub,''])).join('')}</w:tbl>`;
+ const trow=(cells,b,sg)=>`<w:tr><w:trPr><w:trHeight w:val="320" w:hRule="atLeast"/></w:trPr>${cells.map((c,i)=>tc(cols[i],i===4&&sg?p(sg,{jc:'center',line:240,auto:1}):p(r(c,{b,sz:26}),{jc:i===1||i===3?(b?'center':'left'):'center'}),{vc:1})).join('')}</w:tr>`;
+ const sigRels={};let pid=10;
+ const sigRun=i=>{const g=sigOf(i);if(!g)return '';sigRels[i]=g;const cy=190000,cx=Math.min(1300000,Math.round(cy*g.w/g.h)),hy=Math.round(cx*g.h/g.w);pid++;return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${cx}" cy="${hy}"/><wp:docPr id="${pid}" name="Sig${pid}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${pid}" name="sig${i}.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdSig${i}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${hy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`};
+ const table=`<w:tbl><w:tblPr><w:tblW w:w="${W}" w:type="dxa"/>${border}<w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${cols.map(c=>`<w:gridCol w:w="${c}"/>`).join('')}</w:tblGrid>${trow(['ชั่วโมงที่','วิชา','ชั้น','ครูที่สอนแทน','ลงชื่อครูที่สอนแทน'],1)}${M.rows.map(x=>trow([th(x.n)+(x.swap?'*':''),x.subj,th(x.cls),x.sub,''],0,sigRun(x.si))).join('')}</w:tbl>`;
  const boxP=(inner)=>`<w:tbl><w:tblPr><w:tblW w:w="${W}" w:type="dxa"/>${border}<w:tblCellMar><w:left w:w="160" w:type="dxa"/><w:right w:w="160" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid><w:gridCol w:w="${W}"/></w:tblGrid>${inner.map(x=>`<w:tr>${tc(W,x)}</w:tr>`).join('')}</w:tbl>`;
  const inW=W-320;
  const box=boxP([
@@ -551,7 +607,8 @@ async function buildDocx(){
  zip.file('[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>');
  zip.file('_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>');
  const logo=SET.logo||GARUDA0;const ext=logo.startsWith('data:image/jpeg')?'jpeg':'png';
- zip.file('word/_rels/document.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdImg" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/garuda.${ext}"/><Relationship Id="rIdSt" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`);
+ zip.file('word/_rels/document.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdImg" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/garuda.${ext}"/><Relationship Id="rIdSt" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${Object.keys(sigRels).map(i=>`<Relationship Id="rIdSig${i}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/sig${i}.png"/>`).join('')}</Relationships>`);
+ for(const [i,g] of Object.entries(sigRels))zip.file('word/media/sig'+i+'.png',g.img.split(',')[1],{base64:true});
  zip.file('word/styles.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="${FONT}" w:hAnsi="${FONT}" w:eastAsia="${FONT}" w:cs="${FONT}"/><w:sz w:val="28"/><w:szCs w:val="28"/><w:lang w:val="th-TH" w:bidi="th-TH"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`);
  zip.file('word/document.xml',doc);
  zip.file('word/media/garuda.'+ext,logo.split(',')[1],{base64:true});
@@ -593,8 +650,9 @@ function persist(kind,id,val){
  if(kind==='rec'){if(val)RECS[id]=val;else delete RECS[id];ls.set('recs',RECS)}
  if(kind==='ov'){if(val)OV[id]=val;else delete OV[id];ls.set('ov',OV);TS=teachers()}
  if(kind==='set')ls.set('set',SET);
+ if(kind==='sig'){if(val)SIGS[id]=val;else delete SIGS[id];ls.set('sigs',SIGS)}
  if(!DB)return;
- const path=kind==='rec'?'records/'+id:kind==='ov'?'timetable/t'+id:'settings/main';
+ const path=kind==='rec'?'records/'+id:kind==='ov'?'timetable/t'+id:kind==='sig'?'signatures/s'+id:'settings/main';
  const ref=DB.doc(path);(val===null?ref.delete():ref.set(JSON.parse(JSON.stringify(val)))).catch(()=>toast('บันทึกลงระบบกลางไม่สำเร็จ ข้อมูลยังอยู่ในเครื่องนี้'));
 }
 async function connect(){
@@ -604,13 +662,106 @@ async function connect(){
   const db=await window.claude.use('db');if(!db)return;DB=db;$('#sync').textContent='กำลังเชื่อมต่อข้อมูลกลาง…';
   db.collection('records').onSnapshot(s=>{if(s.metadata?.fromCache&&!s.docs.length)return;const o={};s.docs.forEach(d=>o[d.id]=d.data());RECS=o;ls.set('recs',RECS);$('#sync').textContent='ข้อมูลใช้ร่วมกันทั้งโรงเรียน';refresh()},()=>{$('#sync').textContent='บันทึกในเครื่องนี้'});
   db.collection('timetable').onSnapshot(s=>{if(s.metadata?.fromCache&&!s.docs.length)return;const o={};s.docs.forEach(d=>o[d.id.slice(1)]=d.data());OV=o;ls.set('ov',OV);TS=teachers();fillSelects();refresh()},()=>{});
+  db.collection('signatures').onSnapshot(s=>{if(s.metadata?.fromCache&&!s.docs.length)return;const o={};s.docs.forEach(d=>o[d.id.slice(1)]=d.data());SIGS=o;ls.set('sigs',SIGS);renderSigs();refresh()},()=>{});
   db.doc('settings/main').onSnapshot(s=>{if(s.exists){SET=migSet(Object.assign({},DEF_SET,s.data()));ls.set('set',SET);loadSet();refresh()}},()=>{});
  }catch(e){}
 }
 
+/* ---------- scanned signatures ---------- */
+const sigOf=i=>SET.autoSig!==false&&i>=0&&SIGS[i]&&SIGS[i].img?SIGS[i]:null;
+function loadImg(src){return new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=()=>no(new Error('img'));im.src=src})}
+function fileURL(f){return new Promise((ok,no)=>{const rd=new FileReader();rd.onload=()=>ok(rd.result);rd.onerror=no;rd.readAsDataURL(f)})}
+// white paper -> transparent, crop to the ink, shrink: small enough to keep in a shared document
+async function processSig(file){
+ const im=await loadImg(await fileURL(file));
+ const s0=Math.min(1,1400/Math.max(im.width,im.height));const w=Math.max(1,Math.round(im.width*s0)),h=Math.max(1,Math.round(im.height*s0));
+ const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(im,0,0,w,h);
+ const d=x.getImageData(0,0,w,h),p=d.data;
+ // paper brightness: a bright percentile, so uneven phone photos still clear
+ const hist=new Uint32Array(256);for(let i=0;i<p.length;i+=4)hist[(p[i]*.299+p[i+1]*.587+p[i+2]*.114)|0]++;
+ let acc=0,paper=255;for(let v=255;v>=0;v--){acc+=hist[v];if(acc>w*h*.5){paper=v;break}}
+ const hi=paper-18,lo=Math.max(0,paper-110);let x0=w,y0=h,x1=-1,y1=-1;
+ for(let y=0;y<h;y++)for(let X=0;X<w;X++){const i=(y*w+X)*4;const L=p[i]*.299+p[i+1]*.587+p[i+2]*.114;const a=L>=hi?0:L<=lo?255:Math.round((hi-L)/(hi-lo)*255);
+  p[i+3]=Math.min(p[i+3],a);if(a>60){if(X<x0)x0=X;if(X>x1)x1=X;if(y<y0)y0=y;if(y>y1)y1=y}
+  // deepen the ink a little so a light pen still prints
+  p[i]=Math.round(p[i]*.6);p[i+1]=Math.round(p[i+1]*.6);p[i+2]=Math.round(p[i+2]*.75)}
+ if(x1<0)throw new Error('empty');
+ x.putImageData(d,0,0);const pad=6;x0=Math.max(0,x0-pad);y0=Math.max(0,y0-pad);x1=Math.min(w-1,x1+pad);y1=Math.min(h-1,y1+pad);
+ const cw=x1-x0+1,ch=y1-y0+1;const s=Math.min(1,150/ch,520/cw);const o=document.createElement('canvas');o.width=Math.max(1,Math.round(cw*s));o.height=Math.max(1,Math.round(ch*s));
+ o.getContext('2d').drawImage(c,x0,y0,cw,ch,0,0,o.width,o.height);
+ return{img:o.toDataURL('image/png'),w:o.width,h:o.height};
+}
+function renderSigs(){
+ const i=+$('#sgT').value;const g=SIGS[i];
+ $('#sgPrev').innerHTML=g?`<img src="${g.img}" alt="ลายเซ็น ${esc(T(i)?.name||'')}">`:'<span class="note">ยังไม่มีลายเซ็นของครูท่านนี้</span>';
+ $('#sgDel').disabled=!g;
+ const ks=Object.keys(SIGS).filter(k=>T(+k));$('#sgCount').textContent='มีลายเซ็นแล้ว '+ks.length+' จาก '+TS.length+' คน';
+ $('#sgList').innerHTML=ks.map(k=>`<button type="button" class="chk" data-sg="${k}"><img src="${SIGS[k].img}" alt="">${esc(T(+k).name)}</button>`).join('');
+}
+$('#sgT').onchange=renderSigs;
+$('#sgList').onclick=e=>{const b=e.target.closest('[data-sg]');if(b){$('#sgT').value=b.dataset.sg;renderSigs();$('#sgT').focus()}};
+$('#sgFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const i=+$('#sgT').value;
+ try{const g=await processSig(f);persist('sig',i,g);renderSigs();refresh();toast('บันทึกลายเซ็น '+(T(i)?.name||'')+' แล้ว')}catch(err){toast(err.message==='empty'?'ไม่พบลายเซ็นในภาพ ลองถ่ายบนกระดาษขาวให้ชัดขึ้น':'เปิดภาพไม่ได้')}};
+$('#sgDel').onclick=e=>{const b=e.target;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='กดอีกครั้งเพื่อยืนยันการลบ';setTimeout(()=>{delete b.dataset.sure;b.textContent='ลบลายเซ็นของครูท่านนี้'},4000);return}
+ delete b.dataset.sure;b.textContent='ลบลายเซ็นของครูท่านนี้';persist('sig',+$('#sgT').value,null);renderSigs();refresh();toast('ลบลายเซ็นแล้ว')};
+$('#fAutoSig').onchange=e=>{SET.autoSig=e.target.checked;persist('set');renderPaper()};
+
+/* ---------- stamp signatures onto a memo image ---------- */
+const ST={base:null,name:'',items:[],sel:-1,pick:null,drag:null,moved:false};
+function renderStampSigs(){
+ const ks=Object.keys(SIGS).filter(k=>T(+k));
+ const one=ST.one?[{k:'one',img:ST.one.img,name:'ลายเซ็นครั้งเดียว'}]:[];
+ const list=one.concat(ks.map(k=>({k,img:SIGS[k].img,name:T(+k).name})));
+ $('#stSigs').innerHTML=list.length?list.map(o=>`<button type="button" class="chk" data-pk="${o.k}" aria-pressed="${ST.pick===o.k}" title="${esc(o.name)}"><img src="${o.img}" alt="">${esc(o.name)}</button>`).join(''):'<p class="note">ยังไม่มีลายเซ็นในระบบ เพิ่มได้ที่เมนูตั้งค่า หรือใช้ภาพลายเซ็นครั้งเดียวด้านล่าง</p>';
+}
+const pickSig=k=>k==='one'?ST.one:SIGS[k];
+async function drawStamp(forExport){
+ const cv=$('#stCanvas');if(!ST.base)return cv;const x=cv.getContext('2d');
+ x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(ST.base,0,0,cv.width,cv.height);
+ ST.items.forEach((it,n)=>{const h=it.w*it.el.height/it.el.width;x.drawImage(it.el,it.x-it.w/2,it.y-h/2,it.w,h);
+  if(!forExport&&n===ST.sel){x.save();x.strokeStyle='#e0702a';x.lineWidth=Math.max(2,cv.width/400);x.setLineDash([x.lineWidth*3,x.lineWidth*2]);x.strokeRect(it.x-it.w/2,it.y-h/2,it.w,h);x.restore()}});
+ return cv;
+}
+function stEdit(){const it=ST.items[ST.sel];$('#stEdit').hidden=!it;if(it)$('#stSize').value=(it.w/$('#stCanvas').width*100).toFixed(1)}
+function stPoint(cx,cy){const cv=$('#stCanvas');const b=cv.getBoundingClientRect();return[(cx-b.left)*cv.width/b.width,(cy-b.top)*cv.height/b.height]}
+function stHit(px,py){for(let n=ST.items.length-1;n>=0;n--){const it=ST.items[n];const h=it.w*it.el.height/it.el.width;const m=$('#stCanvas').width*.01;if(Math.abs(px-it.x)<=it.w/2+m&&Math.abs(py-it.y)<=h/2+m)return n}return -1}
+$('#stFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+ try{const im=await loadImg(await fileURL(f));const s=Math.min(1,3000/Math.max(im.width,im.height));const cv=$('#stCanvas');cv.width=Math.round(im.width*s);cv.height=Math.round(im.height*s);
+  ST.base=im;ST.name=f.name.replace(/\.[^.]+$/,'');ST.items=[];ST.sel=-1;cv.hidden=false;$('#stEmpty').hidden=true;drawStamp();stEdit();toast(ST.pick?'แตะบนภาพตรงช่องลงชื่อเพื่อวางลายเซ็น':'เลือกลายเซ็น แล้วแตะบนภาพตรงช่องลงชื่อ')}catch(err){toast('เปิดภาพไม่ได้')}};
+$('#stOne').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{ST.one=await processSig(f);ST.pick='one';renderStampSigs();toast('แตะบนภาพเพื่อวางลายเซ็น')}catch(err){toast(err.message==='empty'?'ไม่พบลายเซ็นในภาพ':'เปิดภาพไม่ได้')}};
+$('#stSigs').onclick=e=>{const b=e.target.closest('[data-pk]');if(!b)return;ST.pick=ST.pick===b.dataset.pk?null:b.dataset.pk;renderStampSigs();if(ST.pick&&ST.base)toast('แตะบนภาพตรงช่องลงชื่อเพื่อวางลายเซ็น')};
+async function stPlace(px,py){const g=ST.pick&&pickSig(ST.pick);if(!g){toast('เลือกลายเซ็นก่อน');return}const el=await loadImg(g.img);const cv=$('#stCanvas');
+ const last=ST.items[ST.items.length-1];const w=last?last.w:cv.width*.16;ST.items.push({el,x:px,y:py,w});ST.sel=ST.items.length-1;drawStamp();stEdit()}
+// mouse and pen: pointer events; touch: touch events, so a finger on empty paper still scrolls the page
+const cvs=$('#stCanvas');
+cvs.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||!ST.base)return;const [px,py]=stPoint(e.clientX,e.clientY);const n=stHit(px,py);ST.moved=false;
+ if(n>=0){ST.sel=n;ST.drag={dx:px-ST.items[n].x,dy:py-ST.items[n].y};cvs.setPointerCapture(e.pointerId);drawStamp();stEdit()}else{ST.drag=null;stPlace(px,py)}});
+cvs.addEventListener('pointermove',e=>{if(e.pointerType==='touch'||!ST.drag)return;const [px,py]=stPoint(e.clientX,e.clientY);const it=ST.items[ST.sel];it.x=px-ST.drag.dx;it.y=py-ST.drag.dy;drawStamp()});
+cvs.addEventListener('pointerup',e=>{if(e.pointerType!=='touch')ST.drag=null});
+let tStart=null;
+cvs.addEventListener('touchstart',e=>{if(!ST.base||e.touches.length>1)return;const t=e.touches[0];const [px,py]=stPoint(t.clientX,t.clientY);const n=stHit(px,py);tStart={x:t.clientX,y:t.clientY,px,py,n};
+ if(n>=0){e.preventDefault();ST.sel=n;ST.drag={dx:px-ST.items[n].x,dy:py-ST.items[n].y};drawStamp();stEdit()}},{passive:false});
+cvs.addEventListener('touchmove',e=>{if(!ST.drag)return;e.preventDefault();const t=e.touches[0];const [px,py]=stPoint(t.clientX,t.clientY);const it=ST.items[ST.sel];it.x=px-ST.drag.dx;it.y=py-ST.drag.dy;drawStamp()},{passive:false});
+cvs.addEventListener('touchend',e=>{const s=tStart;tStart=null;if(ST.drag){ST.drag=null;return}
+ if(s&&s.n<0){const t=e.changedTouches[0];if(Math.hypot(t.clientX-s.x,t.clientY-s.y)<10){e.preventDefault();stPlace(s.px,s.py)}}},{passive:false});
+$('#stSize').oninput=e=>{const it=ST.items[ST.sel];if(!it)return;it.w=$('#stCanvas').width*e.target.value/100;drawStamp()};
+$('#stEdit').onclick=e=>{const b=e.target.closest('[data-nd]');const it=ST.items[ST.sel];if(!b||!it)return;const [dx,dy]=b.dataset.nd.split(',').map(Number);const st=$('#stCanvas').width*.004;it.x+=dx*st;it.y+=dy*st;drawStamp()};
+$('#stDel').onclick=()=>{if(ST.sel<0)return;ST.items.splice(ST.sel,1);ST.sel=-1;drawStamp();stEdit()};
+$('#stClear').onclick=()=>{ST.items=[];ST.sel=-1;drawStamp();stEdit()};
+$$('.st-tools [data-sx]').forEach(b=>b.onclick=async()=>{
+ if(!ST.base){toast('อัปโหลดภาพบันทึกข้อความก่อน');return}
+ const kind=b.dataset.sx;const btns=$$('.st-tools button');btns.forEach(x=>x.disabled=true);
+ try{const cv=await drawStamp(true);const nm=(ST.name||'บันทึกข้อความ')+'_ลงนาม.';
+  if(kind==='png')await saveFile(nm+'png',await cvBlob(cv,'image/png'));
+  else if(kind==='jpg')await saveFile(nm+'jpg',await cvBlob(cv,'image/jpeg',.92));
+  else{if(!window.jspdf)throw new Error('lib');const r=cv.height/cv.width;const a4=Math.abs(r-297/210)<.12;const W=a4?210:210,H=a4?297:210*r;
+   const pdf=new jspdf.jsPDF({unit:'mm',format:[W,H],orientation:H>=W?'p':'l'});pdf.addImage(cv.toDataURL('image/jpeg',.92),'JPEG',0,0,W,H);await saveFile(nm+'pdf',pdf.output('blob'))}
+ }catch(err){toast(err.message==='lib'?'กำลังโหลดเครื่องมือส่งออก ลองอีกครั้งในอีกครู่':'ส่งออกไม่สำเร็จ')}
+ finally{drawStamp();btns.forEach(x=>x.disabled=false)}});
+
 /* ---------- wiring ---------- */
 let VIEW='make';
-function refresh(){if(VIEW==='make')renderMake();if(VIEW==='free')renderFree();if(VIEW==='tt')renderTT();if(VIEW==='hist')renderHist()}
+function refresh(){if(VIEW==='make')renderMake();if(VIEW==='free')renderFree();if(VIEW==='tt')renderTT();if(VIEW==='hist')renderHist();if(VIEW==='stamp')renderStampSigs();if(VIEW==='set')renderSigs()}
 function show(v){VIEW=v;$$('nav.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));$$('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));try{history.replaceState(null,'','#'+v)}catch(e){}refresh();if(v==='make')fitPaper()}
 $$('nav.tabs button').forEach(b=>b.onclick=()=>show(b.dataset.v));
 $('#fT').onchange=e=>{D.t=+e.target.value;D.rows={};renderMake()};
@@ -650,8 +801,8 @@ function loadSet(){$('#sSchool').value=SET.school;$('#sDir').value=SET.dir;$('#s
 $('#sSave').onclick=()=>{SET.school=$('#sSchool').value;SET.dir=$('#sDir').value;SET.head=$('#sHead').value;SET.headPos=$('#sHeadPos').value;SET.boss=$('#sBoss').value;SET.bossPos=$('#sBossPos').value;SET.thai=$('#sThai').checked;persist('set');toast('บันทึกการตั้งค่าแล้ว')};
 $('#sLogo').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');const s=Math.min(1,300/Math.max(im.width,im.height));c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);SET.logo=c.toDataURL('image/png');persist('set');toast('เปลี่ยนตราแล้ว')};im.src=rd.result};rd.readAsDataURL(f)};
 $('#sLogoReset').onclick=()=>{SET.logo='';persist('set');toast('ใช้ตราครุฑเดิมแล้ว')};
-$('#bBackup').onclick=()=>saveFile('สำรองข้อมูลสอนแทน_'+today+'.json',new Blob([JSON.stringify({v:1,ov:OV,recs:RECS,set:SET},null,1)],{type:'application/json'}));
-$('#bImport').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(s=>{const j=JSON.parse(s);if(j.v!==1)throw 0;Object.entries(j.ov||{}).forEach(([k,v])=>persist('ov',k,v));Object.entries(j.recs||{}).forEach(([k,v])=>persist('rec',k,v));SET=Object.assign({},DEF_SET,j.set||{});persist('set');fillSelects();loadSet();refresh();toast('นำเข้าข้อมูลแล้ว')}).catch(()=>toast('ไฟล์ไม่ถูกต้อง'))};
+$('#bBackup').onclick=()=>saveFile('สำรองข้อมูลสอนแทน_'+today+'.json',new Blob([JSON.stringify({v:1,ov:OV,recs:RECS,set:SET,sigs:SIGS},null,1)],{type:'application/json'}));
+$('#bImport').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(s=>{const j=JSON.parse(s);if(j.v!==1)throw 0;Object.entries(j.ov||{}).forEach(([k,v])=>persist('ov',k,v));Object.entries(j.recs||{}).forEach(([k,v])=>persist('rec',k,v));Object.entries(j.sigs||{}).forEach(([k,v])=>persist('sig',k,v));SET=Object.assign({},DEF_SET,j.set||{});persist('set');fillSelects();loadSet();refresh();toast('นำเข้าข้อมูลแล้ว')}).catch(()=>toast('ไฟล์ไม่ถูกต้อง'))};
 
 fillSelects();loadSet();$('#frDate').value=today;
 const h=location.hash.slice(1);show(['make','free','tt','hist','set'].includes(h)?h:'make');
