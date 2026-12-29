@@ -756,8 +756,10 @@ function sheetStore(cfg,onState){
   collection:c=>({get:async()=>{await sync();return snapCol(c)},onSnapshot:f=>add(x=>x.startsWith(c+'/'),()=>f(snapCol(c)))})};
 }
 let GS=ls.get('gs',null);if(GS&&!GS_URL.test(GS.url||''))GS=null;
-const gsLink=()=>location.href.split('#')[0]+'#connect='+encodeURIComponent(GS.url+'~'+GS.code);
-function renderGS(){$('#gsCard').hidden=ON_CLAUDE;$('#gsUrl').value=GS?GS.url:'';$('#gsCode').value=GS?GS.code:'';$('#gsShare').hidden=!GS;$('#gsLink').value=GS?gsLink():'';$('#gsOff').hidden=!GS}
+// the school's own web app, so that its link only has to carry the code. The address is not a secret; the code is, and never goes in this file
+const GS_HOME='https://script.google.com/macros/s/AKfycbyeZ-6djX3IvfbCbYBGqkggdNJmIh5e1RI-o3po9T8FOe3Xo7cJHA2XWdgvFaqU1Rn_vg/exec';
+const gsLink=()=>location.href.split('#')[0]+(GS.url===GS_HOME&&/^[0-9a-f]{16}$/.test(GS.code)?'#k-'+GS.code:'#connect='+encodeURIComponent(GS.url+'~'+GS.code));
+function renderGS(){$('#gsCard').hidden=ON_CLAUDE;$('#gsUrl').value=GS?GS.url:GS_HOME;$('#gsCode').value=GS?GS.code:'';$('#gsShare').hidden=!GS;$('#gsLink').value=GS?gsLink():'';$('#gsOff').hidden=!GS}
 const GS_ERR={code:'รหัสเชื่อมต่อไม่ถูกต้อง',unavailable:'ติดต่อ Google ชีตไม่ได้ ตรวจ URL และสิทธิ์การเข้าถึงของเว็บแอปว่าเป็น "ทุกคน"'};
 async function gsConnect(url,code,share){
  const cfg={url:url.trim(),code:code.trim()};const m=$('#gsMsg');
@@ -951,7 +953,7 @@ $('#gsOn').onclick=()=>gsConnect($('#gsUrl').value,$('#gsCode').value,true);
 $('#gsOff').onclick=()=>{ls.set('gs',null);location.reload()};
 $('#gsCopy').onclick=()=>{const i=$('#gsLink');i.select();navigator.clipboard?.writeText(i.value).then(()=>toast('คัดลอกลิงก์แล้ว')).catch(()=>toast('กดค้างที่ลิงก์เพื่อคัดลอก'))};
 renderGS();
-{const m=!ON_CLAUDE&&location.hash.match(/^#connect=(.+)$/);if(m){let v='';try{v=decodeURIComponent(m[1])}catch(e){}const k=v.lastIndexOf('~'),u=v.slice(0,k),c=v.slice(k+1);
+{const q=!ON_CLAUDE&&location.hash.match(/^#k-([0-9a-f]{16})$/),m=q||!ON_CLAUDE&&location.hash.match(/^#connect=(.+)$/);if(m){let v='';try{v=q?GS_HOME+'~'+q[1]:decodeURIComponent(m[1])}catch(e){}const k=v.lastIndexOf('~'),u=v.slice(0,k),c=v.slice(k+1);
  if(GS&&GS.url===u&&GS.code===c)toast('เครื่องนี้เชื่อมข้อมูลแล้ว');
  else if(k>0){location.hash='set';$('#gsUrl').value=u;$('#gsCode').value=c;if(GS)$('#gsMsg').textContent='เครื่องนี้เชื่อมกับชีตอื่นอยู่ กด "เชื่อมต่อ" ถ้าต้องการเปลี่ยน';else gsConnect(u,c,false)}}}
 const h=location.hash.slice(1);show(['make','free','tt','hist','set'].includes(h)?h:'make');
