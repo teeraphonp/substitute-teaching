@@ -133,6 +133,8 @@ table.t td.nm{white-space:nowrap;font-weight:600}
 .legend i{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;margin-right:4px}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#17201b;color:#fff;padding:10px 18px;border-radius:10px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;max-width:90vw}
 .toast.on{opacity:1}
+.gone{margin-top:8px;font-size:14px;color:var(--mute)}.gone summary{cursor:pointer;min-height:32px;display:list-item;padding:4px 0}.gone ul{margin:4px 0 0;padding-left:20px}.gone li{color:var(--ink)}.gone li span{color:var(--mute)}
+.sync.off{background:var(--orange)}
 .sheet{position:fixed;inset:0;background:rgba(10,20,15,.55);display:flex;align-items:flex-end;justify-content:center;z-index:50;padding:12px}
 .sheet[hidden]{display:none}
 .sheet>div{background:var(--panel);color:var(--ink);border-radius:16px;padding:18px;width:min(460px,100%);max-height:92vh;overflow:auto;display:grid;gap:10px}
@@ -177,6 +179,7 @@ table.t td.nm{white-space:nowrap;font-weight:600}
      <div><label for="fMemo">วันที่ของบันทึกข้อความ</label><input type="date" id="fMemo"></div>
     </div>
     <p class="note" id="dayNote"></p>
+    <div id="dayWarn"></div>
    </div>
    <div class="card">
     <h2><span class="step">2</span>สาเหตุ</h2>
@@ -190,6 +193,8 @@ table.t td.nm{white-space:nowrap;font-weight:600}
    <div class="card">
     <h2><span class="step">3</span>คาบที่ต้องสอนแทน และครูที่ว่าง</h2>
     <p class="note">ระบบตรวจตารางสอนทุกคนตามช่วงเวลาจริงของแต่ละคาบ ครูที่เสนอชื่อจะไม่มีสอน ไม่มีกิจกรรม ไม่ได้ลา และยังไม่ได้รับมอบหมายสอนแทนในเวลาเดียวกัน เรียงตามความเหมาะสม (เคยสอนชั้นนี้ · กลุ่มสาระเดียวกัน · ภาระวันนั้นน้อย)</p>
+    <p class="note" id="ruleNote"></p>
+    <label id="reuseBox"><input type="checkbox" id="fReuse" style="width:20px;height:20px;vertical-align:-4px"> ครูไม่พอ: แสดงครูที่สอนแทนแล้วด้วย</label>
     <div id="periods"></div>
    </div>
    <div class="card">
@@ -284,6 +289,7 @@ table.t td.nm{white-space:nowrap;font-weight:600}
    <div><label for="sBoss">ชื่อผู้อำนวยการ</label><input type="text" id="sBoss"></div>
    <div><label for="sBossPos">ตำแหน่งผู้อำนวยการ</label><input type="text" id="sBossPos"></div>
   </div>
+  <label for="sRule">ตัดชื่อครูที่สอนแทนแล้วออกจากรายชื่อ</label><select id="sRule"><option value="day">ตลอดวันนั้น (ครู 1 คน สอนแทนได้วันละ 1 คาบ)</option><option value="week">ตลอดสัปดาห์นั้น (ครู 1 คน สอนแทนได้สัปดาห์ละ 1 คาบ)</option><option value="slot">เฉพาะเวลาที่ชนกัน (สอนแทนได้หลายคาบต่อวัน)</option></select>
   <label><input type="checkbox" id="sThai" style="width:20px;height:20px;vertical-align:-4px"> ใช้เลขไทยในแบบฟอร์ม</label>
   <label for="sLogo">ตราครุฑ (อัปโหลดภาพ PNG พื้นใสเพื่อความคมชัด)</label><input type="file" id="sLogo" accept="image/png,image/jpeg">
   <div class="bar" style="margin-top:12px"><button class="btn pri" id="sSave">บันทึกการตั้งค่า</button><button class="btn ghost" id="sLogoReset">ใช้ตราครุฑเดิม</button></div>
@@ -309,7 +315,7 @@ const MO=['มกราคม','กุมภาพันธ์','มีนาค
 const TYPES={sick:'ลาป่วย',personal:'ลากิจ',out:'ออกนอกบริเวณโรงเรียน',gov:'ไปราชการ'};
 const DEF_POS='ครูโรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)';
 const SEED=JSON.parse(document.getElementById('seed').textContent);
-const DEF_SET={autoSig:true,school:'โรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',dir:'ผู้อำนวยการโรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',head:'นางสาวนฤมล  ถนอมพงษ์',headPos:'ครูโรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',boss:'นางสาวธิดา  เมฆวะทัต',bossPos:'ผู้อำนวยการโรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',thai:true,logo:'',pos:{}};
+const DEF_SET={rule:'day',autoSig:true,school:'โรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',dir:'ผู้อำนวยการโรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',head:'นางสาวนฤมล  ถนอมพงษ์',headPos:'ครูโรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',boss:'นางสาวธิดา  เมฆวะทัต',bossPos:'ผู้อำนวยการโรงเรียนวัดคิรีวิหาร(สมเด็จพระวันรัต อุปถัมภ์)',thai:true,logo:'',pos:{}};
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -347,19 +353,35 @@ let D=ls.get('draft',null)||newDraft();
 function newDraft(){return{id:null,t:TS[0].i,date:today,memo:today,type:'sick',reason:'',order:'',topic:'',doc:'',rows:{},comment:'รับทราบและดำเนินการจัดสอนแทน'}}
 const dayIdx=s=>{const d=parseD(s);return d?d.getDay()-1:-1};
 
+/* ---------- teachers who have already substituted (ตัดชื่อครูที่สอนแทนแล้ว) ---------- */
+const RULES={slot:'ในเวลาเดียวกัน',day:'ในวันเดียวกัน',week:'ในสัปดาห์เดียวกัน'};
+const rule=()=>RULES[SET.rule]?SET.rule:'day';
+const weekOf=s=>addDays(s,-((parseD(s).getDay()+6)%7));
+const inScope=(a,b)=>rule()==='day'?a===b:rule()==='week'?weekOf(a)===weekOf(b):false;
+// periods teacher i already covers within the rule's scope; swaps are repaid, so they do not count
+function usedList(i,date,exceptId){const out=[];for(const r of Object.values(RECS)){if(r.id===exceptId||!r.date||!inScope(r.date,date))continue;for(const x of r.rows||[])if(x.sub===i&&x.mode!=='swap')out.push({date:r.date,n:x.n,who:T(r.t)?.name||r.tname||''})}return out}
+// periods teacher i covers for others on a date on which i is now absent
+const coverOn=(i,date,exceptId)=>recsOn(date,exceptId).flatMap(r=>(r.rows||[]).filter(x=>x.sub===i).map(x=>({n:x.n,who:T(r.t)?.name||r.tname||''})));
+
 function candidates(slot){
  const t=T(D.t),day=dayIdx(D.date);const iv=span(times(t)[slot]);const c=cell(t.days[day][slot]);
  const other=recsOn(D.date,D.id);const absent=new Set(other.map(r=>r.t));
  const booked=new Map();for(const r of other)for(const x of r.rows||[]){if(x.sub>=0&&ovl(span(x.time),iv))booked.set(x.sub,r)}
  for(const [k,x] of Object.entries(D.rows))if(+k!==slot&&x.on&&x.sub>=0&&ovl(span(times(t)[+k]),iv))booked.set(x.sub,{self:1});
  for(const r of Object.values(RECS)){if(r.id===D.id)continue;for(const x of r.rows||[])if(x.back&&x.back.date===D.date&&ovl(span(x.back.time),iv))booked.set(r.t,{back:1})}
- const cnt=subCounts();const cls=(c?.cls||'').split(/[,\s]+/).filter(Boolean);const g=groupOf(c?.code);
+ const live=k=>{const z=cell(t.days[day][k]);return z&&!z.act};
+ const cnt=subCounts();const cls=(c?.cls||'').split(/[,\s]+/).filter(Boolean);const g=groupOf(c?.code);const swap=D.rows[slot]?.mode==='swap';
  return TS.filter(x=>x.i!==D.t).map(x=>{
   const p=profile(x);const busy=freedAt(x.i,D.date,iv,D.id)?null:busyAt(x,day,iv);
   const st=absent.has(x.i)?'ไม่อยู่ (ลา/ราชการ)':booked.has(x.i)?(booked.get(x.i).back?'สอนคืนแลกคาบในเวลานี้':'สอนแทนคาบอื่นในเวลานี้แล้ว'):busy?(busy.act?busy.subj:busy.subj+' '+busy.cls):'';
+  const bk=booked.get(x.i),dup=!!bk&&!bk.back;
+  const used=swap?[]:usedList(x.i,D.date,D.id);
+  if(!swap&&rule()!=='slot')for(const [k,y] of Object.entries(D.rows))if(+k!==slot&&y.on&&y.sub===x.i&&y.mode!=='swap'&&live(+k))used.push({date:D.date,n:+k+1,who:'ใบนี้'});
+  if(dup&&!used.length)used.push(bk.self?{date:D.date,who:'ใบนี้'}:{date:D.date,who:T(bk.t)?.name||bk.tname||''});
+  const gone=!absent.has(x.i)&&used.length>0&&!D.reuse;
   const knows=cls.some(k=>p.cl.has(k)),same=g&&p.g.has(g);
   const score=(knows?30:0)+(same?20:0)-load(x,day)*3-(cnt[x.i]||0)*2;
-  return{x,free:!st,st,knows,same,ld:load(x,day),cnt:cnt[x.i]||0,score}
+  return{x,free:!st&&!gone,gone,used,hard:absent.has(x.i)||booked.has(x.i),st:st||(gone?'สอนแทนแล้ว':''),knows,same,ld:load(x,day),cnt:cnt[x.i]||0,score}
  }).sort((a,b)=>b.free-a.free||b.score-a.score)
 }
 
@@ -391,15 +413,19 @@ function backOptions(k,b){
 const backKey=o=>o?o.date+'|'+o.n:'';
 
 /* ---------- render make view ---------- */
-function fillSelects(){const o=TS.map(t=>`<option value="${t.i}">${esc(t.name)}</option>`).join('');$('#fT').innerHTML=o;$('#ttT').innerHTML=o;const v=$('#sgT').value;$('#sgT').innerHTML=o;if(v)$('#sgT').value=v}
+function fillSelects(){const o=TS.map(t=>`<option value="${t.i}">${esc(t.name)}</option>`).join('');$('#fT').innerHTML=o;const w=$('#ttT').value;$('#ttT').innerHTML=o;if(w&&T(+w))$('#ttT').value=w;const v=$('#sgT').value;$('#sgT').innerHTML=o;if(v)$('#sgT').value=v}
+const usedText=u=>u.map(z=>(z.date!==D.date?dShort(z.date)+' ':'')+(z.n?'คาบ '+z.n+' ':'')+(z.who==='ใบนี้'?'ในใบนี้':'แทน '+esc(z.who))).join(', ');
 function renderMake(){
  const t=T(D.t)||TS[0];D.t=t.i;
  $('#fT').value=t.i;$('#fPos').value=SET.pos[t.i]||DEF_POS;$('#fDate').value=D.date;$('#fMemo').value=D.memo;$('#fReason').value=D.reason;$('#fOrder').value=D.order;$('#fTopic').value=D.topic;$('#fDoc').value=D.doc;$('#fComment').value=D.comment;$('#fAutoSig').checked=SET.autoSig!==false;{const n=Object.keys(SIGS).length;$('#autoSigNote').textContent=n?'(มีลายเซ็นในระบบ '+n+' คน)':'(ยังไม่มีลายเซ็นในระบบ เพิ่มได้ที่เมนูตั้งค่า)'}
  $$('#fType button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.k===D.type));
  $('#reasonBox').style.display=D.type==='gov'?'none':'';$('#govBox').style.display=D.type==='gov'?'':'none';
  const day=dayIdx(D.date);const box=$('#periods');
- if(day<0||day>4){$('#dayNote').textContent='';box.innerHTML='<p class="warn">วันที่เลือกเป็นวันหยุดสุดสัปดาห์ ไม่มีคาบสอน</p>';renderPaper();return}
+ if(day<0||day>4){$('#dayNote').textContent='';$('#dayWarn').innerHTML='';box.innerHTML='<p class="warn">วันที่เลือกเป็นวันหยุดสุดสัปดาห์ ไม่มีคาบสอน</p>';renderPaper();return}
  $('#dayNote').textContent='วัน'+WD[day+1]+' · ครูมีสอน '+load(t,day)+' คาบ'+(D.id?' · กำลังแก้ไขรายการที่บันทึกไว้':'');
+ {const cv=coverOn(t.i,D.date,D.id),again=recsOn(D.date,D.id).some(r=>r.t===t.i);
+  $('#dayWarn').innerHTML=(cv.length?`<p class="warn">ครูท่านนี้รับสอนแทนไว้ในวันนี้: ${cv.map(z=>'คาบ '+z.n+' ให้ '+esc(z.who)).join(', ')} ต้องจัดครูใหม่ในใบนั้นด้วย</p>`:'')+(again?'<p class="warn">มีใบจัดสอนแทนของครูท่านนี้ในวันนี้แล้ว เปิดแก้ไขได้ที่เมนูประวัติการสอนแทน</p>':'')}
+ $('#reuseBox').hidden=rule()==='slot';$('#fReuse').checked=!!D.reuse;$('#ruleNote').textContent='ระบบตัดชื่อครูที่สอนแทนแล้ว'+RULES[rule()]+'ออกจากรายชื่อ';
  const tm=times(t);let h='';
  tm.forEach((time,k)=>{
   const c=cell(t.days[day][k]);if(!c||c.act)return;
@@ -412,8 +438,9 @@ function renderMake(){
    const nb={};if(sw)for(const z of free)nb[z.x.i]=backOptions(k,z.x.i).length;
    const top=sw?free.slice().sort((a,b)=>(nb[b.x.i]>0)-(nb[a.x.i]>0)):free;
    h+=`<div class="chips">`+top.slice(0,6).map(z=>`<button class="chip" data-k="${k}" data-s="${z.x.i}" aria-pressed="${r.sub===z.x.i}">${esc(z.x.name)}${z.knows?'<span class="tag">เคยสอนชั้นนี้</span>':z.same?'<span class="tag">กลุ่มสาระเดียวกัน</span>':''}<small>${sw?(nb[z.x.i]?'มีคาบให้สอนคืน '+nb[z.x.i]+' คาบ':'ไม่มีคาบให้สอนคืน'):'วันนี้สอน '+z.ld+' คาบ · สอนแทนแล้ว '+z.cnt+' คาบ'}</small></button>`).join('')+`</div>`;
-   h+=`<label for="sel${k}">${free.length?'ครูที่ว่างทั้งหมด '+free.length+' คน หรือเลือกเอง':'ไม่มีครูว่างในคาบนี้'}</label><select id="sel${k}" data-sel="${k}"><option value="-1">— ยังไม่เลือก —</option><optgroup label="ว่าง">${free.map(z=>`<option value="${z.x.i}" ${r.sub===z.x.i?'selected':''}>${esc(z.x.name)}</option>`).join('')}</optgroup><optgroup label="ไม่ว่าง">${cs.filter(z=>!z.free).map(z=>`<option value="${z.x.i}" ${r.sub===z.x.i?'selected':''}>${esc(z.x.name)} — ${esc(z.st)}</option>`).join('')}</optgroup></select>`;
-   const pick=cs.find(z=>z.x.i===r.sub);if(pick&&!pick.free)h+=`<p class="warn">ครูที่เลือกไม่ว่างในคาบนี้: ${esc(pick.st)}</p>`;
+   h+=`<label for="sel${k}">${free.length?'ครูที่ว่างทั้งหมด '+free.length+' คน หรือเลือกเอง':'ไม่มีครูว่างในคาบนี้'}</label><select id="sel${k}" data-sel="${k}"><option value="-1">— ยังไม่เลือก —</option><optgroup label="ว่าง">${free.map(z=>`<option value="${z.x.i}" ${r.sub===z.x.i?'selected':''}>${esc(z.x.name)}</option>`).join('')}</optgroup><optgroup label="ไม่ว่าง">${cs.filter(z=>!z.free&&(!z.gone||r.sub===z.x.i)).map(z=>`<option value="${z.x.i}" ${r.sub===z.x.i?'selected':''}>${esc(z.x.name)} — ${esc(z.st)}</option>`).join('')}</optgroup></select>`;
+   const pick=cs.find(z=>z.x.i===r.sub);if(pick&&!pick.free)h+=`<p class="warn">ครูที่เลือกไม่ว่างในคาบนี้: ${esc(pick.st)}${pick.gone?' ('+usedText(pick.used)+')':''}</p>`;
+   const gone=cs.filter(z=>z.gone);if(gone.length)h+=`<details class="gone"><summary>ตัดชื่อครูที่สอนแทนแล้วออก ${gone.length} คน</summary><ul>${gone.map(z=>`<li>${esc(z.x.name)} <span>${usedText(z.used)}</span></li>`).join('')}</ul></details>`;
    if(sw){
     if(r.sub<0)h+=`<p class="note">เลือกครูที่จะแลกคาบด้วย แล้วเลือกคาบของครูท่านนั้นที่ข้าพเจ้าจะสอนคืนให้</p>`;
     else{const bo=backOptions(k,r.sub);const nm=esc(T(r.sub)?.name||'');
@@ -622,9 +649,9 @@ function renderFree(){
  const B=TRACKS.B;const recs=recsOn(ds,null);const absent=new Set(recs.map(r=>r.t));
  const subs=[];for(const r of recs)for(const x of r.rows||[])if(x.sub>=0)subs.push({s:x.sub,iv:span(x.time),who:T(r.t)?.name||''});
  const backs=[];for(const r of Object.values(RECS))for(const x of r.rows||[])if(x.back&&x.back.date===ds)backs.push({a:r.t,b:x.sub,iv:span(x.back.time)});
- const cnt=B.map(()=>0);
- const rows=TS.filter(t=>!q||t.name.includes(q)).map(t=>`<tr><td class="nm">${esc(t.name)}<small>${t.track==='A'?'ป.1–3':''}</small></td>${B.map((tm,k)=>{const iv=span(tm);if(absent.has(t.i))return '<td class="ab">ลา</td>';const sb=subs.find(z=>z.s===t.i&&ovl(z.iv,iv));if(sb)return `<td class="sb">สอนแทน<small>${esc(sb.who)}</small></td>`;const bk=backs.find(z=>z.a===t.i&&ovl(z.iv,iv));if(bk)return `<td class="sb">สอนคืน<small>แลกคาบ ${esc(T(bk.b)?.name||'')}</small></td>`;if(backs.some(z=>z.b===t.i&&ovl(z.iv,iv))){cnt[k]++;return '<td class="free">ว่าง<small>แลกคาบแล้ว</small></td>'}const c=busyAt(t,day,iv);if(!c){cnt[k]++;return '<td class="free">ว่าง</td>'}return c.act?`<td class="act">${esc(c.subj)}</td>`:`<td>${esc(c.code||c.subj)}<small>${esc(c.cls)}</small></td>`}).join('')}</tr>`).join('');
- tb.innerHTML=`<thead><tr><th>วัน${WD[day+1]}</th>${B.map((tm,k)=>`<th>คาบ ${k+1}<small style="display:block;font-weight:400">${tm}</small></th>`).join('')}</tr></thead><tbody>${rows}<tr><th>ครูว่าง</th>${cnt.map(c=>`<th>${c} คน</th>`).join('')}</tr></tbody>`;
+ const cnt=B.map(()=>0);const done={};if(rule()!=='slot')for(const t of TS){const n=usedList(t.i,ds,null).length;if(n)done[t.i]=n}
+ const rows=TS.filter(t=>!q||t.name.includes(q)).map(t=>`<tr><td class="nm">${esc(t.name)}<small>${[t.track==='A'?'ป.1–3':'',done[t.i]?'สอนแทนแล้ว '+done[t.i]+' คาบ':''].filter(Boolean).join(' · ')}</small></td>${B.map((tm,k)=>{const iv=span(tm);if(absent.has(t.i))return '<td class="ab">ลา</td>';const sb=subs.find(z=>z.s===t.i&&ovl(z.iv,iv));if(sb)return `<td class="sb">สอนแทน<small>${esc(sb.who)}</small></td>`;const bk=backs.find(z=>z.a===t.i&&ovl(z.iv,iv));if(bk)return `<td class="sb">สอนคืน<small>แลกคาบ ${esc(T(bk.b)?.name||'')}</small></td>`;const c=busyAt(t,day,iv);const fr=backs.some(z=>z.b===t.i&&ovl(z.iv,iv));if(done[t.i]&&(fr||!c))return '<td class="act">ว่าง<small>สอนแทนแล้ว</small></td>';if(fr){cnt[k]++;return '<td class="free">ว่าง<small>แลกคาบแล้ว</small></td>'}if(!c){cnt[k]++;return '<td class="free">ว่าง</td>'}return c.act?`<td class="act">${esc(c.subj)}</td>`:`<td>${esc(c.code||c.subj)}<small>${esc(c.cls)}</small></td>`}).join('')}</tr>`).join('');
+ tb.innerHTML=`<thead><tr><th>วัน${WD[day+1]}</th>${B.map((tm,k)=>`<th>คาบ ${k+1}<small style="display:block;font-weight:400">${tm}</small></th>`).join('')}</tr></thead><tbody>${rows}<tr><th>ครูว่างที่ยังไม่ได้สอนแทน</th>${cnt.map(c=>`<th>${c} คน</th>`).join('')}</tr></tbody>`;
 }
 
 /* ---------- timetable editor ---------- */
@@ -640,31 +667,68 @@ function writeTeacher(t){const o={name:t.name,track:t.track,days:{}};t.days.forE
 /* ---------- history ---------- */
 function renderHist(){
  const list=Object.values(RECS).sort((a,b)=>b.date.localeCompare(a.date)||(b.saved||0)-(a.saved||0));
- $('#recList').innerHTML=list.length?list.map(r=>{const d=parseD(r.date);return `<div class="rec"><div class="w"><b>${esc(T(r.t)?.name||r.tname)}</b> · ${esc(TYPES[r.type]||'')}<br><span class="note">วัน${WD[d.getDay()]} ${d.getDate()} ${MO[d.getMonth()]} ${d.getFullYear()+543} · ${(r.rows||[]).map(x=>'คาบ '+x.n+(x.mode==='swap'?' ⇄ ':' → ')+esc(T(x.sub)?.name||'ยังไม่ระบุ')+(x.back?' (สอนคืน '+dShort(x.back.date)+' คาบ '+x.back.n+')':'')).join(', ')}</span></div><button class="btn" data-open="${esc(r.id)}">เปิด</button><button class="btn danger" data-del="${esc(r.id)}">ลบ</button></div>`}).join(''):'<p class="note">ยังไม่มีรายการ เมื่อกด "บันทึกการจัดสอนแทน" รายการจะแสดงที่นี่ และระบบจะไม่เสนอครูคนเดิมซ้ำในเวลาเดียวกัน</p>';
+ $('#recList').innerHTML=list.length?list.map(r=>{const d=parseD(r.date);return `<div class="rec"><div class="w"><b>${esc(T(r.t)?.name||r.tname)}</b> · ${esc(TYPES[r.type]||'')}<br><span class="note">วัน${WD[d.getDay()]} ${d.getDate()} ${MO[d.getMonth()]} ${d.getFullYear()+543} · ${(r.rows||[]).map(x=>'คาบ '+x.n+(x.mode==='swap'?' ⇄ ':' → ')+esc(T(x.sub)?.name||'ยังไม่ระบุ')+(x.back?' (สอนคืน '+dShort(x.back.date)+' คาบ '+x.back.n+')':'')).join(', ')}</span>${(b=>b.length?`<p class="warn">${b.map(x=>'คาบ '+x.n+': '+esc(T(x.sub)?.name||'')+' ลาหรือไม่อยู่ในวันเดียวกัน').join(', ')} กรุณาเปิดใบนี้เพื่อจัดครูใหม่</p>`:'')((r.rows||[]).filter(x=>x.sub>=0&&recsOn(r.date,r.id).some(z=>z.t===x.sub)))}</div><button class="btn" data-open="${esc(r.id)}">เปิด</button><button class="btn danger" data-del="${esc(r.id)}">ลบ</button></div>`}).join(''):'<p class="note">ยังไม่มีรายการ เมื่อกด "บันทึกการจัดสอนแทน" รายการจะแสดงที่นี่ และระบบจะไม่เสนอครูคนเดิมซ้ำในเวลาเดียวกัน</p>';
  const c=subCounts();const arr=TS.map(t=>[t.name,c[t.i]||0]).filter(x=>x[1]).sort((a,b)=>b[1]-a[1]);const mx=Math.max(1,...arr.map(x=>x[1]));
  $('#stats').innerHTML=arr.length?arr.map(([n,v])=>`<div class="stat"><span class="nm">${esc(n)}</span><span class="b" style="width:${v/mx*50}%"></span><span>${v}</span></div>`).join(''):'<p class="note">ยังไม่มีข้อมูล</p>';
 }
 
 /* ---------- persistence: shared db when available, else this browser ---------- */
+// PEND: changes not yet confirmed by the shared store (kept in this browser and re-sent)
+let PEND=ls.get('pend',{}),SEQ=Date.now(),SEEN=false,LATE=false;
+const RAW={rec:{},ov:{},sig:{}};
+const KIND={rec:{path:'records/',lsk:'recs',get:()=>RECS,set:o=>RECS=o,cut:0},ov:{path:'timetable/t',lsk:'ov',get:()=>OV,set:o=>OV=o,cut:1},sig:{path:'signatures/s',lsk:'sigs',get:()=>SIGS,set:o=>SIGS=o,cut:1}};
+const docsOf=(s,cut)=>{const o={};s.docs.forEach(d=>o[d.id.slice(cut)]=JSON.parse(JSON.stringify(d.data())));return o};
+const pendKeys=()=>Object.keys(PEND);
+// what this page shows = the shared data plus this device's unsent changes
+function rebuild(kind){const K=KIND[kind],mine=K.get(),o=Object.assign({},RAW[kind]);for(const key of pendKeys()){const [k,id]=key.split('/');if(k!==kind)continue;if(mine[id])o[id]=mine[id];else delete o[id]}K.set(o);ls.set(K.lsk,o);if(kind==='ov')TS=teachers()}
+function status(){
+ const el=$('#sync'),n=pendKeys().length;let t,off=false;
+ if(!DB){t='บันทึกเฉพาะเครื่องนี้ ไม่เชื่อมกับเครื่องอื่น';off=true}
+ else if(!SEEN){t=LATE?'ยังติดต่อข้อมูลกลางไม่ได้':'กำลังเชื่อมต่อข้อมูลกลาง…';off=LATE}
+ else if(n){t='รอส่งเข้าระบบกลาง '+n+' รายการ';off=true}
+ else if(LATE){t='ข้อมูลอาจไม่เป็นปัจจุบัน';off=true}
+ else t='เชื่อมข้อมูลร่วมกันแล้ว'+(CAN?'':' (ดูอย่างเดียว)');
+ el.textContent=t;el.classList.toggle('off',off);
+}
+async function send(key){
+ const seq=PEND[key],[kind,id]=key.split('/'),K=KIND[kind];if(!DB||!K||!seq)return;
+ const val=K.get()[id],ref=DB.doc(K.path+id);
+ try{await(val?ref.set(JSON.parse(JSON.stringify(val))):ref.delete());
+  if(PEND[key]===seq){delete PEND[key];ls.set('pend',PEND);if(val)RAW[kind][id]=val;else delete RAW[kind][id]}
+ }catch(e){
+  if(e&&e.code==='invalid_argument'){if(PEND[key]===seq)delete PEND[key];ls.set('pend',PEND);rebuild(kind);refresh();toast('บันทึกไม่ได้ บัญชีนี้ไม่มีสิทธิ์แก้ไขข้อมูลกลาง')}
+  else toast('ยังส่งเข้าระบบกลางไม่ได้ ข้อมูลอยู่ในเครื่องนี้และจะส่งใหม่ให้')}
+ status();
+}
+let FLUSHING=false;
+async function flush(){if(!DB||!SEEN||FLUSHING)return;FLUSHING=true;try{for(const k of pendKeys())await send(k)}finally{FLUSHING=false}}
 function persist(kind,id,val){
- if(kind==='rec'){if(val)RECS[id]=val;else delete RECS[id];ls.set('recs',RECS)}
- if(kind==='ov'){if(val)OV[id]=val;else delete OV[id];ls.set('ov',OV);TS=teachers()}
- if(kind==='set')ls.set('set',SET);
- if(kind==='sig'){if(val)SIGS[id]=val;else delete SIGS[id];ls.set('sigs',SIGS)}
- if(!DB)return;
- const path=kind==='rec'?'records/'+id:kind==='ov'?'timetable/t'+id:kind==='sig'?'signatures/s'+id:'settings/main';
- const ref=DB.doc(path);(val===null?ref.delete():ref.set(JSON.parse(JSON.stringify(val)))).catch(()=>toast('บันทึกลงระบบกลางไม่สำเร็จ ข้อมูลยังอยู่ในเครื่องนี้'));
+ if(kind==='set'){ls.set('set',SET);if(DB)DB.doc('settings/main').set(JSON.parse(JSON.stringify(SET))).catch(()=>toast('บันทึกการตั้งค่าลงระบบกลางไม่สำเร็จ ข้อมูลยังอยู่ในเครื่องนี้'));return}
+ const K=KIND[kind],o=K.get();if(val)o[id]=val;else delete o[id];ls.set(K.lsk,o);if(kind==='ov')TS=teachers();
+ PEND[kind+'/'+id]=++SEQ;ls.set('pend',PEND);status();return DB&&SEEN?send(kind+'/'+id):Promise.resolve();
+}
+function listen(kind,after){
+ const K=KIND[kind];
+ DB.collection(K.path.split('/')[0]).onSnapshot(s=>{
+  const cached=!!s.metadata?.fromCache;if(cached&&!s.docs.length)return;
+  const before=RAW[kind],mine=K.get();RAW[kind]=docsOf(s,K.cut);
+  if(kind==='rec'){
+   if(SEEN&&!cached){const fresh=Object.values(RAW.rec).filter(r=>!before[r.id]&&!mine[r.id]);if(fresh.length)toast('มีการจัดสอนแทนใหม่จากเครื่องอื่น: '+(T(fresh[0].t)?.name||fresh[0].tname))}
+   if(!cached){SEEN=true;LATE=false;clearTimeout(listen.h)}
+  }
+  rebuild(kind);if(after)after();refresh();status();if(kind==='rec'&&!cached)flush();
+ },()=>{if(kind==='rec'){LATE=true;status()}});
 }
 async function connect(){
- if(!window.claude?.use)return;
+ status();if(!window.claude?.use)return;
  try{DL=await window.claude.use('downloads')}catch(e){}
  try{
-  const db=await window.claude.use('db');if(!db)return;DB=db;$('#sync').textContent='กำลังเชื่อมต่อข้อมูลกลาง…';
-  db.collection('records').onSnapshot(s=>{if(s.metadata?.fromCache&&!s.docs.length)return;const o={};s.docs.forEach(d=>o[d.id]=d.data());RECS=o;ls.set('recs',RECS);$('#sync').textContent='ข้อมูลใช้ร่วมกันทั้งโรงเรียน';refresh()},()=>{$('#sync').textContent='บันทึกในเครื่องนี้'});
-  db.collection('timetable').onSnapshot(s=>{if(s.metadata?.fromCache&&!s.docs.length)return;const o={};s.docs.forEach(d=>o[d.id.slice(1)]=d.data());OV=o;ls.set('ov',OV);TS=teachers();fillSelects();refresh()},()=>{});
-  db.collection('signatures').onSnapshot(s=>{if(s.metadata?.fromCache&&!s.docs.length)return;const o={};s.docs.forEach(d=>o[d.id.slice(1)]=d.data());SIGS=o;ls.set('sigs',SIGS);renderSigs();refresh()},()=>{});
-  db.doc('settings/main').onSnapshot(s=>{if(s.exists){SET=migSet(Object.assign({},DEF_SET,s.data()));ls.set('set',SET);loadSet();refresh()}},()=>{});
- }catch(e){}
+  const db=await window.claude.use('db');if(!db)return;DB=db;listen.h=setTimeout(()=>{LATE=true;status()},10000);status();
+  window.claude.use('user').then(async u=>{if(u&&await u.can('data.write')===false){CAN=false;status()}}).catch(()=>{});
+  listen('rec');listen('ov',fillSelects);listen('sig',renderSigs);
+  db.doc('settings/main').onSnapshot(s=>{if(s.exists){SET=migSet(Object.assign({},DEF_SET,JSON.parse(JSON.stringify(s.data()))));ls.set('set',SET);loadSet();refresh()}},()=>{});
+  addEventListener('online',flush);setInterval(()=>{if(pendKeys().length)flush()},30000);
+ }catch(e){status()}
 }
 
 /* ---------- scanned signatures ---------- */
@@ -774,14 +838,33 @@ $('#periods').onclick=e=>{const m=e.target.closest('[data-mode]');if(m){const r=
  const c=e.target.closest('.chip');if(c){const k=+c.dataset.k,s=+c.dataset.s;D.rows[k].sub=D.rows[k].sub===s?-1:s;D.rows[k].back=null;renderMake()}};
 $('#periods').onchange=e=>{const t=e.target;if(t.dataset.on!==undefined){D.rows[t.dataset.on].on=t.checked;renderMake()}if(t.dataset.sel!==undefined){D.rows[t.dataset.sel].sub=+t.value;D.rows[t.dataset.sel].back=null;renderMake()}
  if(t.dataset.back!==undefined){const k=+t.dataset.back,r=D.rows[k];r.back=t.value?(backOptions(k,r.sub).find(o=>backKey(o)===t.value)||null):null;if(r.back)delete r.back.off;renderMake()}};
-$('#bSave').onclick=()=>{
+// take a short lock, read the newest shared records, then check that nobody booked the same teacher meanwhile
+let CAN=true,SAVING=false;
+async function freshRecords(){
+ if(!DB)return;
+ const lock=DB.doc('locks/save');const me=ME;
+ for(let n=0;n<8;n++){const a=await lock.acquire({holder:me,ttlMs:6000});if(a.acquired)break;if(n===7)throw{code:'busy'};await new Promise(r=>setTimeout(r,700+Math.random()*500))}
+ const s=await DB.collection('records').get();if(s.metadata?.fromCache)throw{code:'unavailable'};
+ RAW.rec=docsOf(s,0);rebuild('rec');
+}
+// let the next person save at once instead of waiting for the lock to expire
+const unlock=()=>{if(DB)DB.doc('locks/save').acquire({holder:ME,ttlMs:1000}).catch(()=>{})};
+const ME='d'+Math.random().toString(36).slice(2);
+function clashes(rows){const out=[];for(const x of rows){if(x.sub<0)continue;const z=candidates(x.n-1).find(c=>c.x.i===x.sub);if(z&&(z.hard||z.gone))out.push('คาบ '+x.n+' '+z.x.name+': '+z.st);
+  if(x.back&&!backOptions(x.n-1,x.sub).some(o=>backKey(o)===backKey(x.back)))out.push('คาบ '+x.n+' คาบสอนคืนใช้ไม่ได้แล้ว')}return out}
+$('#bSave').onclick=async()=>{
+ if(SAVING)return;if(!CAN){toast('บัญชีนี้ดูข้อมูลได้อย่างเดียว ขอสิทธิ์ Contributor จากเจ้าของระบบ');return}
  const t=T(D.t),day=dayIdx(D.date);if(day<0||day>4){toast('วันที่เลือกไม่ใช่วันเรียน');return}
  const tm=times(t);const rows=Object.entries(D.rows).filter(([k,x])=>x.on&&cell(t.days[day][+k])&&!cell(t.days[day][+k]).act).map(([k,x])=>{const c=cell(t.days[day][+k]);return Object.assign({n:+k+1,time:tm[+k],subj:c.subj,cls:c.cls,sub:x.sub},x.mode==='swap'?{mode:'swap',back:x.sub>=0&&x.back?x.back:null}:{})});
  if(!rows.length){toast('ยังไม่มีคาบที่ต้องสอนแทน');return}
- const id=D.id||('r'+Date.now().toString(36));D.id=id;
- persist('rec',id,{id,t:D.t,tname:t.name,date:D.date,memo:D.memo,type:D.type,reason:D.reason,order:D.order,topic:D.topic,doc:D.doc,comment:D.comment,rows,saved:Date.now()});
- const miss=rows.filter(x=>x.sub<0).length,nob=rows.filter(x=>x.mode==='swap'&&x.sub>=0&&!x.back).length;$('#saveNote').textContent='บันทึกแล้ว'+(miss?' ยังไม่ได้เลือกครู '+miss+' คาบ':'')+(nob?' ยังไม่ได้เลือกคาบสอนคืน '+nob+' คาบ':'');toast('บันทึกการจัดสอนแทนแล้ว');renderMake();
+ SAVING=true;$('#bSave').disabled=true;$('#saveNote').textContent='กำลังบันทึก…';let offline=false;
+ try{await freshRecords()}catch(e){offline=true;if(e&&e.code==='busy'){toast('มีผู้อื่นกำลังบันทึกอยู่ ลองอีกครั้ง');$('#saveNote').textContent='ยังไม่ได้บันทึก';return}if(e&&e.code==='invalid_argument'){CAN=false;status();toast('บัญชีนี้ดูข้อมูลได้อย่างเดียว ยังไม่ได้บันทึก');$('#saveNote').textContent='ยังไม่ได้บันทึก';return}}finally{SAVING=false;$('#bSave').disabled=false}
+ const cl=clashes(rows);if(cl.length){if(!offline)unlock();renderMake();$('#saveNote').textContent='ยังไม่ได้บันทึก กรุณาเลือกครูใหม่: '+cl.join(' / ');toast('ยังไม่ได้บันทึก มีครูที่ไม่ว่างแล้ว');return}
+ const id=D.id||('r'+Date.now().toString(36)+Math.random().toString(36).slice(2,6));D.id=id;
+ const sent=persist('rec',id,{id,t:D.t,tname:t.name,date:D.date,memo:D.memo,type:D.type,reason:D.reason,order:D.order,topic:D.topic,doc:D.doc,comment:D.comment,rows,saved:Date.now()});if(!offline)sent.then(unlock);
+ const miss=rows.filter(x=>x.sub<0).length,nob=rows.filter(x=>x.mode==='swap'&&x.sub>=0&&!x.back).length;$('#saveNote').textContent=(offline?'บันทึกในเครื่องแล้ว จะส่งเข้าระบบกลางเมื่อเชื่อมต่อได้':'บันทึกแล้ว')+(miss?' ยังไม่ได้เลือกครู '+miss+' คาบ':'')+(nob?' ยังไม่ได้เลือกคาบสอนคืน '+nob+' คาบ':'');toast(offline?'บันทึกในเครื่องแล้ว รอส่งเข้าระบบกลาง':'บันทึกการจัดสอนแทนแล้ว');renderMake();
 };
+$('#fReuse').onchange=e=>{D.reuse=e.target.checked;renderMake()};
 $('#bNew').onclick=()=>{D=newDraft();D.t=+$('#fT').value;$('#saveNote').textContent='';renderMake()};
 $$('.pv-tools button').forEach(b=>b.onclick=()=>exportAs(b.dataset.x));
 $('#frDate').onchange=renderFree;$('#frQ').oninput=renderFree;
@@ -797,8 +880,8 @@ $('#ttName').onchange=e=>{const t=T(+$('#ttT').value);const v=e.target.value.tri
 $('#recList').onclick=e=>{const o=e.target.closest('[data-open]'),d=e.target.closest('[data-del]');
  if(o){const r=RECS[o.dataset.open];D={id:r.id,t:r.t,date:r.date,memo:r.memo||r.date,type:r.type,reason:r.reason||'',order:r.order||'',topic:r.topic||'',doc:r.doc||'',comment:r.comment||'',rows:{}};const tm=times(T(r.t));for(const x of r.rows)D.rows[x.n-1]={on:true,sub:x.sub,mode:x.mode||'sub',back:x.back||null};const day=dayIdx(r.date);T(r.t).days[day].forEach((c,k)=>{if(!D.rows[k])D.rows[k]={on:false,sub:-1}});show('make')}
  if(d){if(d.dataset.sure){persist('rec',d.dataset.del,null);if(D.id===d.dataset.del)D.id=null;renderHist();toast('ลบรายการแล้ว')}else{d.dataset.sure=1;d.textContent='กดอีกครั้งเพื่อยืนยัน'}}};
-function loadSet(){$('#sSchool').value=SET.school;$('#sDir').value=SET.dir;$('#sHead').value=SET.head;$('#sHeadPos').value=SET.headPos;$('#sBoss').value=SET.boss;$('#sBossPos').value=SET.bossPos;$('#sThai').checked=SET.thai}
-$('#sSave').onclick=()=>{SET.school=$('#sSchool').value;SET.dir=$('#sDir').value;SET.head=$('#sHead').value;SET.headPos=$('#sHeadPos').value;SET.boss=$('#sBoss').value;SET.bossPos=$('#sBossPos').value;SET.thai=$('#sThai').checked;persist('set');toast('บันทึกการตั้งค่าแล้ว')};
+function loadSet(){$('#sSchool').value=SET.school;$('#sDir').value=SET.dir;$('#sHead').value=SET.head;$('#sHeadPos').value=SET.headPos;$('#sBoss').value=SET.boss;$('#sBossPos').value=SET.bossPos;$('#sThai').checked=SET.thai;$('#sRule').value=rule()}
+$('#sSave').onclick=()=>{SET.school=$('#sSchool').value;SET.dir=$('#sDir').value;SET.head=$('#sHead').value;SET.headPos=$('#sHeadPos').value;SET.boss=$('#sBoss').value;SET.bossPos=$('#sBossPos').value;SET.thai=$('#sThai').checked;SET.rule=$('#sRule').value;persist('set');toast('บันทึกการตั้งค่าแล้ว')};
 $('#sLogo').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{const im=new Image();im.onload=()=>{const c=document.createElement('canvas');const s=Math.min(1,300/Math.max(im.width,im.height));c.width=im.width*s;c.height=im.height*s;c.getContext('2d').drawImage(im,0,0,c.width,c.height);SET.logo=c.toDataURL('image/png');persist('set');toast('เปลี่ยนตราแล้ว')};im.src=rd.result};rd.readAsDataURL(f)};
 $('#sLogoReset').onclick=()=>{SET.logo='';persist('set');toast('ใช้ตราครุฑเดิมแล้ว')};
 $('#bBackup').onclick=()=>saveFile('สำรองข้อมูลสอนแทน_'+today+'.json',new Blob([JSON.stringify({v:1,ov:OV,recs:RECS,set:SET,sigs:SIGS},null,1)],{type:'application/json'}));
