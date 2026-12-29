@@ -134,6 +134,8 @@ table.t td.nm{white-space:nowrap;font-weight:600}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#17201b;color:#fff;padding:10px 18px;border-radius:10px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9;max-width:90vw}
 .toast.on{opacity:1}
 .gone{margin-top:8px;font-size:14px;color:var(--mute)}.gone summary{cursor:pointer;min-height:32px;display:list-item;padding:4px 0}.gone ul{margin:4px 0 0;padding-left:20px}.gone li{color:var(--ink)}.gone li span{color:var(--mute)}
+.join{margin-bottom:14px;border-color:var(--orange);display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:4px 20px;align-items:center}.join[hidden]{display:none}.join h2{margin:0}.join .bar input{flex:1 1 160px;width:auto}.join #joinMsg{grid-column:1/-1;margin:0}.join #joinMsg:empty{display:none}
+@media(max-width:700px){.join{grid-template-columns:minmax(0,1fr);gap:10px}}
 .sync.off{background:var(--orange)}
 .sheet{position:fixed;inset:0;background:rgba(10,20,15,.55);display:flex;align-items:flex-end;justify-content:center;z-index:50;padding:12px}
 .sheet[hidden]{display:none}
@@ -168,6 +170,11 @@ table.t td.nm{white-space:nowrap;font-weight:600}
 </header>
 <main>
 <section class="view on" id="v-make">
+ <form class="card join" id="joinCard" hidden>
+  <div><h2>เชื่อมกับข้อมูลของโรงเรียน</h2><p class="note">ใส่รหัสที่ได้จากผู้ดูแลระบบครั้งเดียว เครื่องนี้จะเห็นรายการสอนแทนชุดเดียวกับครูทุกคน</p></div>
+  <div class="bar"><input type="text" id="joinCode" aria-label="รหัสเชื่อมต่อ" placeholder="รหัสเชื่อมต่อ" autocomplete="off" autocapitalize="none" spellcheck="false"><button class="btn pri" type="submit">เชื่อมต่อ</button></div>
+  <p class="note" id="joinMsg" role="status"></p>
+ </form>
  <div class="grid">
   <div>
    <div class="card">
@@ -759,10 +766,10 @@ let GS=ls.get('gs',null);if(GS&&!GS_URL.test(GS.url||''))GS=null;
 // the school's own web app, so that its link only has to carry the code. The address is not a secret; the code is, and never goes in this file
 const GS_HOME='https://script.google.com/macros/s/AKfycbyeZ-6djX3IvfbCbYBGqkggdNJmIh5e1RI-o3po9T8FOe3Xo7cJHA2XWdgvFaqU1Rn_vg/exec';
 const gsLink=()=>location.href.split('#')[0]+(GS.url===GS_HOME&&/^[0-9a-f]{16}$/.test(GS.code)?'#k-'+GS.code:'#connect='+encodeURIComponent(GS.url+'~'+GS.code));
-function renderGS(){$('#gsCard').hidden=ON_CLAUDE;$('#gsUrl').value=GS?GS.url:GS_HOME;$('#gsCode').value=GS?GS.code:'';$('#gsShare').hidden=!GS;$('#gsLink').value=GS?gsLink():'';$('#gsOff').hidden=!GS}
+function renderGS(){$('#joinCard').hidden=ON_CLAUDE||!!GS;$('#gsCard').hidden=ON_CLAUDE;$('#gsUrl').value=GS?GS.url:GS_HOME;$('#gsCode').value=GS?GS.code:'';$('#gsShare').hidden=!GS;$('#gsLink').value=GS?gsLink():'';$('#gsOff').hidden=!GS}
 const GS_ERR={code:'รหัสเชื่อมต่อไม่ถูกต้อง',unavailable:'ติดต่อ Google ชีตไม่ได้ ตรวจ URL และสิทธิ์การเข้าถึงของเว็บแอปว่าเป็น "ทุกคน"'};
-async function gsConnect(url,code,share){
- const cfg={url:url.trim(),code:code.trim()};const m=$('#gsMsg');
+async function gsConnect(url,code,share,msg){
+ const cfg={url:url.trim(),code:code.trim()};const m=msg||$('#gsMsg');
  if(!GS_URL.test(cfg.url)){m.textContent='URL ต้องขึ้นต้นด้วย https://script.google.com และลงท้ายด้วย /exec';return}
  m.textContent='กำลังทดสอบการเชื่อมต่อ…';
  let j;try{j=await gsCall(cfg,{op:'pull',since:0})}catch(e){m.textContent=GS_ERR[e.code]||GS_ERR.unavailable;return}
@@ -950,6 +957,7 @@ $('#bImport').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(
 
 fillSelects();loadSet();$('#frDate').value=today;
 $('#gsOn').onclick=()=>gsConnect($('#gsUrl').value,$('#gsCode').value,true);
+$('#joinCard').onsubmit=e=>{e.preventDefault();const c=$('#joinCode').value.replace(/\s+/g,'').toLowerCase();if(!c){$('#joinMsg').textContent='กรุณาใส่รหัสเชื่อมต่อ';return}gsConnect(GS_HOME,c,false,$('#joinMsg'))};
 $('#gsOff').onclick=()=>{ls.set('gs',null);location.reload()};
 $('#gsCopy').onclick=()=>{const i=$('#gsLink');i.select();navigator.clipboard?.writeText(i.value).then(()=>toast('คัดลอกลิงก์แล้ว')).catch(()=>toast('กดค้างที่ลิงก์เพื่อคัดลอก'))};
 renderGS();
