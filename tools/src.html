@@ -294,6 +294,14 @@ table.t td.nm{white-space:nowrap;font-weight:600}
   <label for="sLogo">ตราครุฑ (อัปโหลดภาพ PNG พื้นใสเพื่อความคมชัด)</label><input type="file" id="sLogo" accept="image/png,image/jpeg">
   <div class="bar" style="margin-top:12px"><button class="btn pri" id="sSave">บันทึกการตั้งค่า</button><button class="btn ghost" id="sLogoReset">ใช้ตราครุฑเดิม</button></div>
  </div>
+ <div class="card" id="gsCard">
+  <h2>เชื่อมข้อมูลทุกเครื่องด้วย Google ชีต</h2>
+  <p class="note">ครูทุกคนใช้ข้อมูลชุดเดียวกันได้โดยไม่ต้องมีบัญชี ผู้ดูแลติดตั้งครั้งเดียว แล้วส่งลิงก์ให้ครูเปิด <a href="https://github.com/teeraphonp/substitute-teaching/blob/main/sheets/README.md" target="_blank" rel="noopener">วิธีติดตั้ง</a></p>
+  <div class="row2"><div><label for="gsUrl">URL ของเว็บแอป (ลงท้ายด้วย /exec)</label><input type="text" id="gsUrl" autocomplete="off"></div><div><label for="gsCode">รหัสเชื่อมต่อ</label><input type="text" id="gsCode" autocomplete="off"></div></div>
+  <div class="bar" style="margin-top:12px"><button class="btn pri" id="gsOn">เชื่อมต่อ</button><button class="btn ghost" id="gsOff" hidden>ยกเลิกการเชื่อมต่อเครื่องนี้</button></div>
+  <p class="note" id="gsMsg" role="status"></p>
+  <div id="gsShare" hidden><label for="gsLink">ลิงก์สำหรับครู (เปิดครั้งเดียวในแต่ละเครื่อง) ใครมีลิงก์นี้จะดูและแก้ข้อมูลได้ ส่งให้เฉพาะครูในโรงเรียน</label><div class="bar"><input type="text" id="gsLink" readonly style="flex:1 1 240px;width:auto"><button class="btn acc" id="gsCopy">คัดลอกลิงก์</button></div></div>
+ </div>
  <div class="card">
   <h2>สำรองและนำเข้าข้อมูล</h2>
   <p class="note">ไฟล์สำรองเก็บตารางสอนที่แก้ไข ประวัติการสอนแทน และการตั้งค่าทั้งหมด</p>
@@ -681,9 +689,10 @@ const docsOf=(s,cut)=>{const o={};s.docs.forEach(d=>o[d.id.slice(cut)]=JSON.pars
 const pendKeys=()=>Object.keys(PEND);
 // what this page shows = the shared data plus this device's unsent changes
 function rebuild(kind){const K=KIND[kind],mine=K.get(),o=Object.assign({},RAW[kind]);for(const key of pendKeys()){const [k,id]=key.split('/');if(k!==kind)continue;if(mine[id])o[id]=mine[id];else delete o[id]}K.set(o);ls.set(K.lsk,o);if(kind==='ov')TS=teachers()}
+const ON_CLAUDE=!!window.claude?.use||/claude/.test(location.hostname);let WAIT=false;
 function status(){
  const el=$('#sync'),n=pendKeys().length;let t,off=false;
- if(!DB){t='บันทึกเฉพาะเครื่องนี้ ไม่เชื่อมกับเครื่องอื่น';off=true}
+ if(!DB){t=WAIT?'กำลังเชื่อมต่อข้อมูลกลาง…':ON_CLAUDE?'บันทึกเฉพาะเครื่องนี้ (เข้าสู่ระบบ Claude เพื่อเชื่อมข้อมูล)':'บันทึกเฉพาะเครื่องนี้ ยังไม่ได้เชื่อมข้อมูลกลาง';off=!WAIT}
  else if(!SEEN){t=LATE?'ยังติดต่อข้อมูลกลางไม่ได้':'กำลังเชื่อมต่อข้อมูลกลาง…';off=LATE}
  else if(n){t='รอส่งเข้าระบบกลาง '+n+' รายการ';off=true}
  else if(LATE){t='ข้อมูลอาจไม่เป็นปัจจุบัน';off=true}
@@ -703,7 +712,7 @@ async function send(key){
 let FLUSHING=false;
 async function flush(){if(!DB||!SEEN||FLUSHING)return;FLUSHING=true;try{for(const k of pendKeys())await send(k)}finally{FLUSHING=false}}
 function persist(kind,id,val){
- if(kind==='set'){ls.set('set',SET);if(DB)DB.doc('settings/main').set(JSON.parse(JSON.stringify(SET))).catch(()=>toast('บันทึกการตั้งค่าลงระบบกลางไม่สำเร็จ ข้อมูลยังอยู่ในเครื่องนี้'));return}
+ if(kind==='set'){ls.set('set',SET);clearTimeout(persist.h);if(DB)persist.h=setTimeout(()=>DB.doc('settings/main').set(JSON.parse(JSON.stringify(SET))).catch(()=>toast('บันทึกการตั้งค่าลงระบบกลางไม่สำเร็จ ข้อมูลยังอยู่ในเครื่องนี้')),700);return}
  const K=KIND[kind],o=K.get();if(val)o[id]=val;else delete o[id];ls.set(K.lsk,o);if(kind==='ov')TS=teachers();
  PEND[kind+'/'+id]=++SEQ;ls.set('pend',PEND);status();return DB&&SEEN?send(kind+'/'+id):Promise.resolve();
 }
@@ -719,16 +728,66 @@ function listen(kind,after){
   rebuild(kind);if(after)after();refresh();status();if(kind==='rec'&&!cached)flush();
  },()=>{if(kind==='rec'){LATE=true;status()}});
 }
+/* ---------- Google Sheets as the shared store (outside claude.ai), see sheets/Code.gs ---------- */
+const GS_URL=/^https:\/\/script\.google\.com\/(a\/(macros\/)?[\w.-]+\/)?(macros\/)?s\/[\w-]+\/exec$/;
+async function gsCall(cfg,body){
+ let j;try{const r=await fetch(cfg.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({code:cfg.code},body)),signal:AbortSignal.timeout?AbortSignal.timeout(30000):undefined});j=await r.json()}catch(e){throw{code:'unavailable'}}
+ if(j.err)throw{code:j.err};return j;
+}
+// same small interface as the claude.ai store, so the rest of the page does not care which one it uses
+function sheetStore(cfg,onState){
+ const docs=new Map();let since=0,ready=false,ok=true,busy=null;const subs=[];
+ const snapCol=c=>({metadata:{fromCache:false},docs:[...docs].filter(([k,d])=>d.val&&k.startsWith(c+'/')).map(([k,d])=>({id:k.slice(c.length+1),data:()=>d.val}))});
+ const snapDoc=k=>{const d=docs.get(k);return{exists:!!(d&&d.val),data:()=>d&&d.val}};
+ const emit=ch=>{for(const s of subs)if(!s.seen||ch.some(k=>s.hit(k))){s.seen=true;s.fire()}};
+ const put=(path,rev,val)=>{const d=docs.get(path);if(d&&d.rev>=rev)return false;docs.set(path,{rev,val});return true};
+ async function pull(){
+  const j=await gsCall(cfg,{op:'pull',since}),ch=[];
+  if(j.rev<since){docs.clear();ch.push('records/','timetable/','signatures/','settings/main')}
+  for(const d of j.docs)if(put(d.path,d.rev,d.val))ch.push(d.path);
+  since=j.rev;ready=true;if(!ok){ok=true}onState(true);emit(ch);
+ }
+ const sync=()=>{const run=(busy||Promise.resolve()).catch(()=>{}).then(pull);busy=run;return run};
+ const poll=()=>{if(document.hidden)return;sync().catch(e=>{ok=false;onState(false,e.code)})};
+ const add=(hit,fire)=>{const s={hit,fire,seen:false};subs.push(s);if(ready){s.seen=true;fire()}};
+ const write=async(path,val)=>{const j=await gsCall(cfg,{op:'set',path,val});if(put(path,j.rev,val))emit([path])};
+ return{start(){poll();setInterval(poll,20000);document.addEventListener('visibilitychange',poll)},
+  doc:k=>({set:v=>write(k,v),delete:()=>write(k,null),acquire:o=>gsCall(cfg,{op:'lock',holder:o.holder,ttlMs:o.ttlMs<=1000?0:25000}),onSnapshot:f=>add(x=>x===k,()=>f(snapDoc(k)))}),
+  collection:c=>({get:async()=>{await sync();return snapCol(c)},onSnapshot:f=>add(x=>x.startsWith(c+'/'),()=>f(snapCol(c)))})};
+}
+let GS=ls.get('gs',null);if(GS&&!GS_URL.test(GS.url||''))GS=null;
+const gsLink=()=>location.href.split('#')[0]+'#connect='+encodeURIComponent(GS.url+'~'+GS.code);
+function renderGS(){$('#gsCard').hidden=ON_CLAUDE;$('#gsUrl').value=GS?GS.url:'';$('#gsCode').value=GS?GS.code:'';$('#gsShare').hidden=!GS;$('#gsLink').value=GS?gsLink():'';$('#gsOff').hidden=!GS}
+const GS_ERR={code:'รหัสเชื่อมต่อไม่ถูกต้อง',unavailable:'ติดต่อ Google ชีตไม่ได้ ตรวจ URL และสิทธิ์การเข้าถึงของเว็บแอปว่าเป็น "ทุกคน"'};
+async function gsConnect(url,code,share){
+ const cfg={url:url.trim(),code:code.trim()};const m=$('#gsMsg');
+ if(!GS_URL.test(cfg.url)){m.textContent='URL ต้องขึ้นต้นด้วย https://script.google.com และลงท้ายด้วย /exec';return}
+ m.textContent='กำลังทดสอบการเชื่อมต่อ…';
+ let j;try{j=await gsCall(cfg,{op:'pull',since:0})}catch(e){m.textContent=GS_ERR[e.code]||GS_ERR.unavailable;return}
+ // the person who sets it up brings what this device already holds, without overwriting shared items
+ if(share){const have=new Set(j.docs.filter(d=>d.val).map(d=>d.path));for(const [k,K] of Object.entries(KIND))for(const id of Object.keys(K.get()))if(!have.has(K.path+id))PEND[k+'/'+id]=++SEQ;ls.set('pend',PEND);
+  if(!have.has('settings/main'))await gsCall(cfg,{op:'set',path:'settings/main',val:SET}).catch(()=>{})}
+ ls.set('gs',cfg);history.replaceState(null,'',location.href.split('#')[0]+'#'+(share?'set':'make'));location.reload();
+}
+
+function listenAll(){
+ listen.h=setTimeout(()=>{if(!SEEN){LATE=true;status()}},ON_CLAUDE?10000:20000);
+ listen('rec');listen('ov',fillSelects);listen('sig',renderSigs);
+ DB.doc('settings/main').onSnapshot(s=>{if(s.exists){SET=migSet(Object.assign({},DEF_SET,JSON.parse(JSON.stringify(s.data()))));ls.set('set',SET);loadSet();refresh()}},()=>{});
+ addEventListener('online',flush);setInterval(()=>{if(pendKeys().length)flush()},30000);
+}
 async function connect(){
- status();if(!window.claude?.use)return;
+ if(!ON_CLAUDE){
+  if(GS){DB=sheetStore(GS,(good,code)=>{LATE=!good;status();if(code==='code')$('#sync').textContent='รหัสเชื่อมต่อไม่ถูกต้อง'});status();listenAll();DB.start()}
+  else status();
+  return}
+ WAIT=true;status(); if(!window.claude?.use){WAIT=false;status();return}
  try{DL=await window.claude.use('downloads')}catch(e){}
  try{
-  const db=await window.claude.use('db');if(!db)return;DB=db;listen.h=setTimeout(()=>{LATE=true;status()},10000);status();
+  const db=await window.claude.use('db');WAIT=false;if(!db){status();return}DB=db;status();
   window.claude.use('user').then(async u=>{if(u&&await u.can('data.write')===false){CAN=false;status()}}).catch(()=>{});
-  listen('rec');listen('ov',fillSelects);listen('sig',renderSigs);
-  db.doc('settings/main').onSnapshot(s=>{if(s.exists){SET=migSet(Object.assign({},DEF_SET,JSON.parse(JSON.stringify(s.data()))));ls.set('set',SET);loadSet();refresh()}},()=>{});
-  addEventListener('online',flush);setInterval(()=>{if(pendKeys().length)flush()},30000);
- }catch(e){status()}
+  listenAll();
+ }catch(e){WAIT=false;status()}
 }
 
 /* ---------- scanned signatures ---------- */
@@ -855,7 +914,7 @@ function clashes(rows){const out=[];for(const x of rows){if(x.sub<0)continue;con
 $('#bSave').onclick=async()=>{
  if(SAVING)return;if(!CAN){toast('บัญชีนี้ดูข้อมูลได้อย่างเดียว ขอสิทธิ์ Contributor จากเจ้าของระบบ');return}
  const t=T(D.t),day=dayIdx(D.date);if(day<0||day>4){toast('วันที่เลือกไม่ใช่วันเรียน');return}
- const tm=times(t);const rows=Object.entries(D.rows).filter(([k,x])=>x.on&&cell(t.days[day][+k])&&!cell(t.days[day][+k]).act).map(([k,x])=>{const c=cell(t.days[day][+k]);return Object.assign({n:+k+1,time:tm[+k],subj:c.subj,cls:c.cls,sub:x.sub},x.mode==='swap'?{mode:'swap',back:x.sub>=0&&x.back?x.back:null}:{})});
+ const tm=times(t);const rows=Object.entries(D.rows).filter(([k,x])=>x.on&&cell(t.days[day][+k])&&!cell(t.days[day][+k]).act).map(([k,x])=>{const c=cell(t.days[day][+k]);return Object.assign({n:+k+1,time:tm[+k],subj:c.subj,cls:c.cls,sub:x.sub,subname:T(x.sub)?.name||''},x.mode==='swap'?{mode:'swap',back:x.sub>=0&&x.back?x.back:null}:{})});
  if(!rows.length){toast('ยังไม่มีคาบที่ต้องสอนแทน');return}
  SAVING=true;$('#bSave').disabled=true;$('#saveNote').textContent='กำลังบันทึก…';let offline=false;
  try{await freshRecords()}catch(e){offline=true;if(e&&e.code==='busy'){toast('มีผู้อื่นกำลังบันทึกอยู่ ลองอีกครั้ง');$('#saveNote').textContent='ยังไม่ได้บันทึก';return}if(e&&e.code==='invalid_argument'){CAN=false;status();toast('บัญชีนี้ดูข้อมูลได้อย่างเดียว ยังไม่ได้บันทึก');$('#saveNote').textContent='ยังไม่ได้บันทึก';return}}finally{SAVING=false;$('#bSave').disabled=false}
@@ -888,6 +947,13 @@ $('#bBackup').onclick=()=>saveFile('สำรองข้อมูลสอน�
 $('#bImport').onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(s=>{const j=JSON.parse(s);if(j.v!==1)throw 0;Object.entries(j.ov||{}).forEach(([k,v])=>persist('ov',k,v));Object.entries(j.recs||{}).forEach(([k,v])=>persist('rec',k,v));Object.entries(j.sigs||{}).forEach(([k,v])=>persist('sig',k,v));SET=Object.assign({},DEF_SET,j.set||{});persist('set');fillSelects();loadSet();refresh();toast('นำเข้าข้อมูลแล้ว')}).catch(()=>toast('ไฟล์ไม่ถูกต้อง'))};
 
 fillSelects();loadSet();$('#frDate').value=today;
+$('#gsOn').onclick=()=>gsConnect($('#gsUrl').value,$('#gsCode').value,true);
+$('#gsOff').onclick=()=>{ls.set('gs',null);location.reload()};
+$('#gsCopy').onclick=()=>{const i=$('#gsLink');i.select();navigator.clipboard?.writeText(i.value).then(()=>toast('คัดลอกลิงก์แล้ว')).catch(()=>toast('กดค้างที่ลิงก์เพื่อคัดลอก'))};
+renderGS();
+{const m=!ON_CLAUDE&&location.hash.match(/^#connect=(.+)$/);if(m){let v='';try{v=decodeURIComponent(m[1])}catch(e){}const k=v.lastIndexOf('~'),u=v.slice(0,k),c=v.slice(k+1);
+ if(GS&&GS.url===u&&GS.code===c)toast('เครื่องนี้เชื่อมข้อมูลแล้ว');
+ else if(k>0){location.hash='set';$('#gsUrl').value=u;$('#gsCode').value=c;if(GS)$('#gsMsg').textContent='เครื่องนี้เชื่อมกับชีตอื่นอยู่ กด "เชื่อมต่อ" ถ้าต้องการเปลี่ยน';else gsConnect(u,c,false)}}}
 const h=location.hash.slice(1);show(['make','free','tt','hist','set'].includes(h)?h:'make');
 setTimeout(connect,0);
 }
